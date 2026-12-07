@@ -30,11 +30,25 @@ export interface AllotData {
   settings: Settings;
   pets: Pet[];
   careLogs: CareLog[];
+  setupComplete: true;
 }
 
 const STORAGE_KEY = 'allot:v1';
+export const MAX_ACTIVE_PETS = 5;
+export const MIN_WEEKLY_HOURS = 1;
+export const MAX_WEEKLY_HOURS = 60;
+export const DEFAULT_WEEKLY_HOURS = 10;
 
-function createDemoData(now: Date): AllotData {
+export function createSetupData(weeklyHours: number, pets: Pet[], now: Date): AllotData {
+  return {
+    settings: { weeklyHours, weekStartDate: getWeekStart(now).toISOString() },
+    pets,
+    careLogs: [],
+    setupComplete: true,
+  };
+}
+
+export function createDemoData(now: Date): AllotData {
   const monday = getWeekStart(now);
   const settings = { weeklyHours: 15, weekStartDate: monday.toISOString() };
   const createdAt = settings.weekStartDate;
@@ -91,33 +105,46 @@ function createDemoData(now: Date): AllotData {
       monday.getTime() + ((now.getTime() - monday.getTime()) * (index + 1)) / 5,
     ).toISOString(),
   }));
-  return { settings, pets, careLogs };
+  return { settings, pets, careLogs, setupComplete: true };
 }
 
 export async function saveAllot(data: AllotData): Promise<void> {
+  const { weeklyHours } = data.settings;
+  if (
+    !Number.isInteger(weeklyHours) ||
+    weeklyHours < MIN_WEEKLY_HOURS ||
+    weeklyHours > MAX_WEEKLY_HOURS
+  ) {
+    throw new Error('Choose between 1 and 60 weekly hours.');
+  }
   if (
     data.pets.filter((pet) => pet.isLead).length > 1 ||
     data.pets.some((pet) => pet.isLead && pet.status !== 'active')
   ) {
     throw new Error('Choose at most one active pet as the lead.');
   }
-  if (data.pets.filter((pet) => pet.status === 'active').length > 5) {
+  if (data.pets.filter((pet) => pet.status === 'active').length > MAX_ACTIVE_PETS) {
     throw new Error('The pen has room for up to five active pets.');
   }
   await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(data));
 }
 
-export async function loadAllot(now: Date): Promise<AllotData> {
+export async function loadAllot(now: Date): Promise<AllotData | null> {
   const stored = await AsyncStorage.getItem(STORAGE_KEY);
-  if (stored === null) {
-    const demo = createDemoData(now);
-    await saveAllot(demo);
-    return demo;
-  }
-  const data: AllotData = JSON.parse(stored);
+  if (stored === null) return null;
+
+  // Existing pens predate the completion flag and should skip setup.
+  const data: Omit<AllotData, 'setupComplete'> & Partial<Pick<AllotData, 'setupComplete'>> =
+    JSON.parse(stored);
   const weekStartDate = getWeekStart(now).toISOString();
-  if (data.settings.weekStartDate === weekStartDate) return data;
-  const updated = { ...data, settings: { ...data.settings, weekStartDate } };
+  if (data.settings.weekStartDate === weekStartDate && data.setupComplete) {
+    return { ...data, setupComplete: true };
+  }
+  const updated: AllotData = {
+    ...data,
+    setupComplete: true,
+    settings: { ...data.settings, weekStartDate },
+  };
   await saveAllot(updated);
   return updated;
 }

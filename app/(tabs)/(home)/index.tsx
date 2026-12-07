@@ -1,10 +1,15 @@
+import * as Haptics from 'expo-haptics';
 import { Stack } from 'expo-router';
 import { Button, Skeleton, Typography } from 'heroui-native';
 import { CalendarDays, CloudAlert, Moon, PawPrint } from 'lucide-react-native';
+import { useState } from 'react';
 import { ScrollView, View } from 'react-native';
 
+import { AllotSetup } from '@/components/AllotSetup';
 import { ActivePetCard, SleepingPet, WeeklyCare } from '@/components/PenCards';
+import { PenSettings } from '@/components/PenSettings';
 import { Screen } from '@/components/ui/Screen';
+import { createDemoData, type AllotData } from '@/lib/allotStore';
 import {
   getCareThisWeek,
   getDayOfWeek,
@@ -16,8 +21,25 @@ import { penPaint } from '@/lib/penTheme';
 import { formatWeekRange, usePen } from '@/lib/usePen';
 
 export default function PenScreen() {
-  const { state, retry } = usePen();
-  const data = state.status === 'ready' ? state.data : null;
+  const { state, retry, save } = usePen();
+  const [demo, setDemo] = useState<AllotData | null>(null);
+  const data = state.status === 'ready' ? (demo ?? state.data) : null;
+
+  function toggleDemo() {
+    if (demo) {
+      setDemo(null);
+    } else {
+      setDemo(createDemoData(new Date()));
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    }
+  }
+
+  async function saveHours(weeklyHours: number) {
+    if (!data) return;
+    const updated = { ...data, settings: { ...data.settings, weeklyHours } };
+    if (demo) setDemo(updated);
+    else await save(updated);
+  }
   const active =
     data?.pets
       .filter((pet) => pet.status === 'active')
@@ -37,6 +59,15 @@ export default function PenScreen() {
       getTotalCareThisWeek(data.careLogs, data.settings.weekStartDate)
     : 0;
 
+  if (state.status === 'setup') {
+    return (
+      <Screen>
+        <Stack.Screen options={{ headerShown: false }} />
+        <AllotSetup onComplete={save} />
+      </Screen>
+    );
+  }
+
   return (
     <Screen>
       <Stack.Screen options={{ headerShown: false }} />
@@ -54,12 +85,20 @@ export default function PenScreen() {
                 Allot
               </Typography>
             </View>
-            {state.status === 'ready' && (
-              <View className="border-pen-line bg-pen-paper flex-row items-center gap-1.5 rounded-full border px-2.5 py-1.5">
-                <CalendarDays size={13} strokeWidth={1.8} color={penPaint.outline} />
-                <Typography className="text-muted text-[12px] font-semibold" numberOfLines={1}>
-                  {formatWeekRange(state.date)}
-                </Typography>
+            {state.status === 'ready' && data && (
+              <View className="flex-row items-center gap-1.5">
+                <View className="border-pen-line bg-pen-paper flex-row items-center gap-1.5 rounded-full border px-2.5 py-1.5">
+                  <CalendarDays size={13} strokeWidth={1.8} color={penPaint.outline} />
+                  <Typography className="text-muted text-[12px] font-semibold" numberOfLines={1}>
+                    {formatWeekRange(state.date)}
+                  </Typography>
+                </View>
+                <PenSettings
+                  weeklyHours={data.settings.weeklyHours}
+                  isDemo={demo !== null}
+                  onToggleDemo={toggleDemo}
+                  onSaveHours={saveHours}
+                />
               </View>
             )}
           </View>
@@ -81,9 +120,14 @@ export default function PenScreen() {
               </Button>
             </View>
           )}
-          {state.status === 'ready' && (
+          {state.status === 'ready' && data && (
             <>
-              <WeeklyCare remaining={remaining} weeklyHours={state.data.settings.weeklyHours} />
+              {demo && (
+                <Typography className="text-pen-rose-ink bg-pen-rose-wash mb-2 self-start rounded-full px-3 py-1 text-xs font-semibold">
+                  Demo pen
+                </Typography>
+              )}
+              <WeeklyCare remaining={remaining} weeklyHours={data.settings.weeklyHours} />
               <View className="mt-6 mb-2.5 flex-row flex-wrap items-center justify-between gap-2">
                 <Typography.Heading
                   type="h2"

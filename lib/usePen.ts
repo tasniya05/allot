@@ -2,17 +2,37 @@ import * as Haptics from 'expo-haptics';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 
-import { loadAllot, type AllotData } from './allotStore';
+import { loadAllot, saveAllot, type AllotData } from './allotStore';
 import { getWeekStart } from './care';
 
 type PenState =
   | { status: 'loading' }
   | { status: 'error' }
+  | { status: 'setup' }
   | { status: 'ready'; data: AllotData; date: Date };
 
 export function usePen() {
   const [state, setState] = useState<PenState>({ status: 'loading' });
   const refreshRef = useRef<(() => Promise<void>) | null>(null);
+  const operations = useRef<Promise<void>>(Promise.resolve());
+  const enqueue = useCallback((operation: () => Promise<void>) => {
+    const result = operations.current.then(operation);
+    operations.current = result.catch(() => undefined);
+    return result;
+  }, []);
+  const save = useCallback(
+    (data: AllotData) =>
+      enqueue(async () => {
+        const date = new Date();
+        const updated: AllotData = {
+          ...data,
+          settings: { ...data.settings, weekStartDate: getWeekStart(date).toISOString() },
+        };
+        await saveAllot(updated);
+        setState({ status: 'ready', data: updated, date });
+      }),
+    [enqueue],
+  );
   const retry = useCallback(() => {
     setState({ status: 'loading' });
     void refreshRef.current?.();
@@ -27,9 +47,12 @@ export function usePen() {
       inFlight = true;
       clearTimeout(timer);
       try {
-        const date = new Date();
-        const data = await loadAllot(date);
-        if (active) setState({ status: 'ready', data, date });
+        await enqueue(async () => {
+          if (!active) return;
+          const date = new Date();
+          const data = await loadAllot(date);
+          if (active) setState(data ? { status: 'ready', data, date } : { status: 'setup' });
+        });
       } catch {
         if (active) {
           setState({ status: 'error' });
@@ -55,9 +78,9 @@ export function usePen() {
       clearTimeout(timer);
       subscription.remove();
     };
-  }, []);
+  }, [enqueue]);
 
-  return { state, retry };
+  return { state, retry, save };
 }
 
 export function formatWeekRange(now: Date): string {
