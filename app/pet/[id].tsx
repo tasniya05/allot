@@ -309,7 +309,7 @@ function PetDetail({
             </View>
           }
         />
-        {(custom || undo || (busy && !confirmNap) || (error && !confirmNap)) && (
+        {(custom || undo || (busy && !confirmNap) || (!!error && !confirmNap)) && (
           <View className="border-pen-line gap-2 border-t pt-2 pb-2">
             {!!error && !confirmNap && (
               <Typography className="text-danger text-sm" accessibilityRole="alert">
