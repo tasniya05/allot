@@ -1,0 +1,125 @@
+import { describe, expect, test } from 'vitest';
+
+import type { AllotData, Pet, WeekRecord } from '../allotStore';
+import { finishCheckIn, shouldShowCheckIn, syncCurrentWeek } from '../weekPlan';
+import { makeLog, makePet, weekStartDate } from './fixtures';
+
+const sunday = new Date(2025, 1, 9, 12);
+const nextMonday = new Date(2025, 1, 10);
+const nextWeekStartDate = nextMonday.toISOString();
+const midweek = new Date(2025, 1, 5, 12);
+const previousWeekStartDate = new Date(2025, 0, 27).toISOString();
+
+function makePen(): AllotData {
+  return {
+    settings: { weeklyHours: 15, weekStartDate },
+    pets: [makePet('lion', { isLead: true, weight: 4 }), makePet('fox'), makePet('owl')],
+    careLogs: [makeLog('owl', 45)],
+    weekRecords: [
+      {
+        weekStartDate: previousWeekStartDate,
+        weeklyHours: 10,
+        leadPetId: null,
+        plannedMinutes: { lion: 200, fox: 200, owl: 200 },
+        checkInDone: true,
+      },
+      {
+        weekStartDate,
+        weeklyHours: 15,
+        leadPetId: 'lion',
+        plannedMinutes: { lion: 450, fox: 225, owl: 225 },
+        checkInDone: false,
+      },
+    ],
+    setupComplete: true,
+  };
+}
+
+function makeDraft(pets: Pet[]): Pet[] {
+  const [lion, fox, owl] = pets;
+  return [
+    { ...lion, isLead: false, weight: 2 },
+    { ...fox, isLead: true, weight: 3 },
+    { ...owl, status: 'hibernating' },
+  ];
+}
+
+describe('shouldShowCheckIn', () => {
+  test('shows the reminder on Sunday for an unfinished current week', () => {
+    expect(shouldShowCheckIn(makePen(), sunday)).toBe(true);
+  });
+
+  test('shows the reminder on Monday when the previous week is unfinished', () => {
+    const rolledOver = syncCurrentWeek(makePen(), nextMonday);
+    expect(shouldShowCheckIn(rolledOver, nextMonday)).toBe(true);
+  });
+
+  test('does not show the reminder midweek', () => {
+    expect(shouldShowCheckIn(makePen(), midweek)).toBe(false);
+  });
+
+  test('hides the reminder once reviewed, even if the new week is unfinished on Monday', () => {
+    const data = makePen();
+    const checkedIn = finishCheckIn(data, makeDraft(data.pets), weekStartDate, sunday);
+    expect(shouldShowCheckIn(checkedIn, sunday)).toBe(false);
+    expect(shouldShowCheckIn(syncCurrentWeek(checkedIn, nextMonday), nextMonday)).toBe(false);
+  });
+});
+
+describe('Sunday check-in and Monday rollover', () => {
+  test('finishes the review and schedules the draft without changing this week’s pets or shares', () => {
+    const data = makePen();
+    const draft = makeDraft(data.pets);
+    const checkedIn = finishCheckIn(data, draft, weekStartDate, sunday);
+    const stillSunday = syncCurrentWeek(checkedIn, sunday);
+
+    expect(checkedIn.nextWeekPlan).toEqual({ weekStartDate: nextWeekStartDate, pets: draft });
+    expect(checkedIn.pets).toEqual(makePen().pets);
+    expect(checkedIn.weekRecords).toEqual([
+      data.weekRecords[0],
+      { ...data.weekRecords[1], checkInDone: true },
+    ]);
+    expect(stillSunday.pets).toEqual(makePen().pets);
+    expect(stillSunday.weekRecords).toEqual(checkedIn.weekRecords);
+    expect(stillSunday.nextWeekPlan).toEqual(checkedIn.nextWeekPlan);
+  });
+
+  test('applies the draft exactly on Monday and appends a record without changing past records', () => {
+    const data = makePen();
+    const draft = makeDraft(data.pets);
+    const checkedIn = finishCheckIn(data, draft, weekStartDate, sunday);
+    const pastRecords = structuredClone(checkedIn.weekRecords);
+    const rolledOver = syncCurrentWeek(checkedIn, nextMonday);
+    const nextRecord: WeekRecord = {
+      weekStartDate: nextWeekStartDate,
+      weeklyHours: 15,
+      leadPetId: 'fox',
+      plannedMinutes: { lion: 360, fox: 540, owl: 0 },
+      checkInDone: false,
+    };
+
+    expect(rolledOver.settings).toEqual({ weeklyHours: 15, weekStartDate: nextWeekStartDate });
+    expect(rolledOver.pets).toEqual(draft);
+    expect(rolledOver.nextWeekPlan).toBeUndefined();
+    expect(rolledOver.weekRecords).toEqual([...pastRecords, nextRecord]);
+    expect(rolledOver.careLogs).toEqual(makePen().careLogs);
+    expect(syncCurrentWeek(rolledOver, nextMonday).weekRecords).toEqual(rolledOver.weekRecords);
+  });
+
+  test('keeps a pet added after Sunday’s review active and gives it a Monday share', () => {
+    const data = makePen();
+    const draft = makeDraft(data.pets);
+    const checkedIn = finishCheckIn(data, draft, weekStartDate, sunday);
+    const newcomer = makePet('panda', { createdAt: new Date(2025, 1, 9, 18).toISOString() });
+    const withNewcomer = syncCurrentWeek(
+      { ...checkedIn, pets: [...checkedIn.pets, newcomer] },
+      sunday,
+    );
+    const pastRecords = structuredClone(withNewcomer.weekRecords);
+    const rolledOver = syncCurrentWeek(withNewcomer, nextMonday);
+
+    expect(rolledOver.pets).toEqual([...draft, newcomer]);
+    expect(rolledOver.weekRecords.slice(0, -1)).toEqual(pastRecords);
+    expect(rolledOver.weekRecords.at(-1)?.plannedMinutes.panda).toBeCloseTo(900 * (2 / 7), 10);
+  });
+});

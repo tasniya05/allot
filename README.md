@@ -86,6 +86,10 @@ npx expo start
 
 Then scan the QR code with Expo Go.
 
+**Unit tests**
+
+Run `npm test` after `npm install` to check the care and weekly-plan logic. The tests use fixed dates and don't need an Expo preview or a device.
+
 ## How can I deploy this project?
 
 Open your [Bilt Project](https://app.bilt.me/agent/4b221294-81f4-4333-a30b-0f52b421dfce), select **Deploy & Share**, then choose **Publish to web**, **Release on App Store**, or **Release on Play Store**.
