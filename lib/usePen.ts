@@ -69,6 +69,15 @@ export function usePen() {
     }
     refreshRef.current = refresh;
     void refresh();
+    const moodClock = setInterval(() => {
+      const date = new Date();
+      setState((current) =>
+        current.status === 'ready' &&
+        getWeekStart(date).getTime() === getWeekStart(current.date).getTime()
+          ? { ...current, date }
+          : current,
+      );
+    }, 60_000);
     const subscription = AppState.addEventListener('change', (status) => {
       if (status === 'active') void refresh();
     });
@@ -76,6 +85,7 @@ export function usePen() {
       active = false;
       refreshRef.current = null;
       clearTimeout(timer);
+      clearInterval(moodClock);
       subscription.remove();
     };
   }, [enqueue]);

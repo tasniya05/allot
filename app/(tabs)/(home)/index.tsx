@@ -250,7 +250,7 @@ export default function PenScreen() {
                             care[pet.id],
                             shares[pet.id],
                             data.settings.weekStartDate,
-                            new Date(),
+                            state.date,
                           )}
                           index={index}
                         />

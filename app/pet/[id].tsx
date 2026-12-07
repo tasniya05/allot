@@ -78,9 +78,10 @@ export default function PetScreen() {
           </Button>
         </View>
       )}
-      {data &&
+      {state.status === 'ready' &&
+        data &&
         (pet ? (
-          <PetDetail key={pet.id} data={data} pet={pet} save={saveDisplayedPen} />
+          <PetDetail key={pet.id} data={data} pet={pet} now={state.date} save={saveDisplayedPen} />
         ) : (
           <View className="items-center gap-3 px-5 pt-6">
             <Typography>This pet isn’t in the pen.</Typography>
@@ -96,10 +97,12 @@ export default function PetScreen() {
 function PetDetail({
   data,
   pet,
+  now,
   save,
 }: {
   data: AllotData;
   pet: Pet;
+  now: Date;
   save: (data: AllotData) => Promise<void>;
 }) {
   const navigation = useNavigation();
@@ -122,10 +125,10 @@ function PetDetail({
     .sort((a, b) => b.timestamp.localeCompare(a.timestamp));
   const care = logs.reduce((total, log) => total + log.minutes, 0);
   const share = getShares(data.pets, weeklyHours)[pet.id];
-  const mood = getMood(care, share, weekStartDate, new Date());
+  const mood = getMood(care, share, weekStartDate, now);
 
   useEffect(() => {
-    if (!undo) return;
+    if (!undo) return undefined;
     const timer = setTimeout(() => setUndo(null), Math.max(0, undo.until - Date.now()));
     return () => clearTimeout(timer);
   }, [undo]);

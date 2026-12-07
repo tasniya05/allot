@@ -26,7 +26,6 @@ export function CareLogRow({
         containerStyle={{ borderRadius: 15 }}
         friction={2}
         overshootRight={false}
-        touchAction="pan-y"
         renderRightActions={() => (
           <View className="bg-pen-rose items-center justify-center px-2">
             <Button
