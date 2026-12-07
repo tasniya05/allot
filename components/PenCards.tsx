@@ -8,13 +8,13 @@ import type { Animal, Pet } from '@/lib/allotStore';
 import { formatMinutes, type Mood } from '@/lib/care';
 import { penPaint } from '@/lib/penTheme';
 
-const moodStyles = {
+export const moodStyles = {
   happy: { label: 'Happy', shell: 'bg-pen-happy', text: 'text-pen-happy-ink' },
   okay: { label: 'Okay', shell: 'bg-pen-okay', text: 'text-pen-okay-ink' },
   hungry: { label: 'Hungry', shell: 'bg-pen-hungry', text: 'text-pen-hungry-ink' },
 } satisfies Record<Mood, { label: string; shell: string; text: string }>;
 
-const animalStyles = {
+export const animalStyles = {
   lion: { tile: 'bg-pen-honey', fill: 'bg-pen-honey-fill' },
   fox: { tile: 'bg-pen-peach', fill: 'bg-pen-fox-fill' },
   panda: { tile: 'bg-pen-lilac', fill: 'bg-pen-panda-fill' },

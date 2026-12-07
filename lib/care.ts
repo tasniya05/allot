@@ -71,18 +71,31 @@ export function getTotalCareThisWeek(
   careLogs: readonly CareLog[],
   weekStartDate: string | Date,
 ): number {
+  return getLogsThisWeek(careLogs, weekStartDate).reduce((total, log) => total + log.minutes, 0);
+}
+
+export function getLogsThisWeek(careLogs: readonly CareLog[], weekStartDate: string | Date) {
   const start = new Date(weekStartDate);
   const end = new Date(start);
   end.setDate(end.getDate() + 7);
-  return careLogs.reduce((total, log) => {
-    const timestamp = new Date(log.timestamp);
-    return timestamp >= start && timestamp < end ? total + log.minutes : total;
-  }, 0);
+  return careLogs.filter(({ timestamp }) => {
+    const date = new Date(timestamp);
+    return date >= start && date < end;
+  });
 }
 
-/** dayOfWeek is Monday (1) through Sunday (7). */
-export function getMood(careThisWeek: number, share: number, dayOfWeek: number): Mood {
-  const expected = (share * dayOfWeek) / 7;
+const HOUR_MS = 60 * 60 * 1000;
+const WEEK_MS = 7 * 24 * HOUR_MS;
+
+export function getMood(
+  careThisWeek: number,
+  share: number,
+  weekStartDate: string | Date,
+  now: Date,
+): Mood {
+  const elapsed = now.getTime() - new Date(weekStartDate).getTime();
+  if (elapsed < 12 * HOUR_MS) return 'happy';
+  const expected = share * Math.min(elapsed / WEEK_MS, 1);
   if (careThisWeek >= expected * 0.9) return 'happy';
   if (careThisWeek >= expected * 0.5) return 'okay';
   return 'hungry';

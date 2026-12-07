@@ -13,14 +13,25 @@ import Animated, {
 
 import { Circle, Path, Svg } from '@/components/ui/primitives/Svg';
 import type { Animal } from '@/lib/allotStore';
+import type { Mood } from '@/lib/care';
 import { penPaint as c } from '@/lib/penTheme';
 
-function Face({ sleeping = false }: { sleeping?: boolean }) {
+type Expression = { sleeping: boolean; mood?: Mood };
+
+function Face({ sleeping, mood }: Expression) {
   return (
     <G>
       <Ellipse cx={46} cy={62} rx={4.4} ry={2.5} fill={c.blush} opacity={0.78} />
       <Ellipse cx={74} cy={62} rx={4.4} ry={2.5} fill={c.blush} opacity={0.78} />
-      {sleeping ? (
+      {mood === 'happy' && !sleeping ? (
+        <Path
+          d="M47 56q4-5 8 0m10 0q4-5 8 0"
+          stroke={c.ink}
+          strokeWidth={2}
+          strokeLinecap="round"
+          fill="none"
+        />
+      ) : sleeping ? (
         <Path
           d="M47 57q4 4 8 0m10 0q4 4 8 0"
           stroke={c.ink}
@@ -36,7 +47,9 @@ function Face({ sleeping = false }: { sleeping?: boolean }) {
       )}
       <Path d="M57 61q3-2 6 0l-3 3z" fill={c.ink} />
       <Path
-        d="M60 64v1q-2 4-5 1m5-1q2 4 5 1"
+        d={
+          !sleeping && mood === 'hungry' ? 'M60 64v1m-4 2q4 2 8 0' : 'M60 64v1q-2 4-5 1m5-1q2 4 5 1'
+        }
         stroke={c.ink}
         strokeWidth={1.35}
         strokeLinecap="round"
@@ -46,7 +59,7 @@ function Face({ sleeping = false }: { sleeping?: boolean }) {
   );
 }
 
-function AnimalDrawing({ animal, sleeping }: { animal: Animal; sleeping: boolean }) {
+function AnimalDrawing({ animal, sleeping, mood }: { animal: Animal } & Expression) {
   switch (animal) {
     case 'lion':
       return (
@@ -93,7 +106,7 @@ function AnimalDrawing({ animal, sleeping }: { animal: Animal; sleeping: boolean
             strokeWidth={1.5}
             strokeLinecap="round"
           />
-          <Face sleeping={sleeping} />
+          <Face sleeping={sleeping} mood={mood} />
           <Path
             d="M45 93q1-7 8-7t8 7m2 0q1-7 8-7t8 7"
             fill={c.lionLight}
@@ -144,7 +157,7 @@ function AnimalDrawing({ animal, sleeping }: { animal: Animal; sleeping: boolean
             d="M34 60q16-10 26 2 10-12 26-2l-4 3 3 3q-9 10-25 11-17-1-26-11l4-3Z"
             fill={c.cream}
           />
-          <Face sleeping={sleeping} />
+          <Face sleeping={sleeping} mood={mood} />
           <Path
             d="M47 94q3-8 11-4m6 0q8-4 11 4"
             stroke={c.outline}
@@ -183,7 +196,7 @@ function AnimalDrawing({ animal, sleeping }: { animal: Animal; sleeping: boolean
           <Ellipse cx={71} cy={55} rx={7} ry={10} transform="rotate(-25 71 55)" fill={c.panda} />
           <Circle cx={51} cy={54} r={1.8} fill={c.pandaLight} />
           <Circle cx={69} cy={54} r={1.8} fill={c.pandaLight} />
-          <Face sleeping={sleeping} />
+          <Face sleeping={sleeping} mood={mood} />
           <Circle cx={51.5} cy={54} r={1} fill={c.pandaLight} />
           <Circle cx={69.5} cy={54} r={1} fill={c.pandaLight} />
           <Ellipse cx={51} cy={94} rx={8} ry={5} fill={c.panda} />
@@ -214,7 +227,7 @@ function AnimalDrawing({ animal, sleeping }: { animal: Animal; sleeping: boolean
           <Ellipse cx={60} cy={58} rx={24} ry={18} fill={c.cream} />
           <Ellipse cx={48} cy={55} rx={8} ry={5} fill={c.sloth} transform="rotate(-28 48 55)" />
           <Ellipse cx={72} cy={55} rx={8} ry={5} fill={c.sloth} transform="rotate(28 72 55)" />
-          <Face sleeping={sleeping} />
+          <Face sleeping={sleeping} mood={mood} />
           <Path
             d="M30 79q16 12 28 4m32-4Q74 91 62 83"
             fill="none"
@@ -237,7 +250,7 @@ function AnimalDrawing({ animal, sleeping }: { animal: Animal; sleeping: boolean
           <Ellipse cx={94} cy={72} rx={7} ry={15} fill={c.owlDeep} transform="rotate(-18 94 72)" />
           <Circle cx={49} cy={55} r={14} fill={c.cream} />
           <Circle cx={71} cy={55} r={14} fill={c.cream} />
-          <Face sleeping={sleeping} />
+          <Face sleeping={sleeping} mood={mood} />
           <Path
             d="M55 77l5 4 5-4m-10 9 5 4 5-4"
             stroke={c.owlDeep}
@@ -256,11 +269,13 @@ export function PetIllustration({
   size,
   sleeping = false,
   delay = 0,
+  mood,
 }: {
   animal: Animal;
   size: number;
   sleeping?: boolean;
   delay?: number;
+  mood?: Mood;
 }) {
   const breath = useSharedValue(0);
   const reducedMotion = useReducedMotion();
@@ -286,7 +301,7 @@ export function PetIllustration({
             <Circle cx={24} cy={78} r={1.7} />
           </G>
         )}
-        <AnimalDrawing animal={animal} sleeping={sleeping} />
+        <AnimalDrawing animal={animal} sleeping={sleeping} mood={mood} />
       </Svg>
     </Animated.View>
   );

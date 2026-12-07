@@ -1,6 +1,6 @@
 import * as Haptics from 'expo-haptics';
 import { Stack, router, useFocusEffect } from 'expo-router';
-import { Button, Skeleton, Typography } from 'heroui-native';
+import { Button, PressableFeedback, Skeleton, Typography } from 'heroui-native';
 import { CalendarDays, CloudAlert, Moon, PawPrint, Plus } from 'lucide-react-native';
 import { useCallback, useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { ScrollView, View } from 'react-native';
@@ -19,13 +19,7 @@ import { ActivePetCard, SleepingPet, WeeklyCare } from '@/components/PenCards';
 import { PenSettings } from '@/components/PenSettings';
 import { Screen } from '@/components/ui/Screen';
 import { createDemoData, MAX_ACTIVE_PETS, PET_LIMIT_MESSAGE } from '@/lib/allotStore';
-import {
-  getCareThisWeek,
-  getDayOfWeek,
-  getMood,
-  getShares,
-  getTotalCareThisWeek,
-} from '@/lib/care';
+import { getCareThisWeek, getMood, getShares, getTotalCareThisWeek } from '@/lib/care';
 import { penPaint } from '@/lib/penTheme';
 import { formatWeekRange } from '@/lib/usePen';
 import { usePenSession } from '@/lib/penSession';
@@ -240,13 +234,27 @@ export default function PenScreen() {
                       arriving={newPetId === pet.id}
                       hello={helloId === pet.id}
                     >
-                      <ActivePetCard
-                        pet={pet}
-                        care={care[pet.id]}
-                        share={shares[pet.id]}
-                        mood={getMood(care[pet.id], shares[pet.id], getDayOfWeek(state.date))}
-                        index={index}
-                      />
+                      <PressableFeedback
+                        testID={`open-pet-${pet.id}`}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Open ${pet.name}, ${pet.lifeArea}`}
+                        onPress={() =>
+                          router.push({ pathname: '/pet/[id]', params: { id: pet.id } })
+                        }
+                      >
+                        <ActivePetCard
+                          pet={pet}
+                          care={care[pet.id]}
+                          share={shares[pet.id]}
+                          mood={getMood(
+                            care[pet.id],
+                            shares[pet.id],
+                            data.settings.weekStartDate,
+                            new Date(),
+                          )}
+                          index={index}
+                        />
+                      </PressableFeedback>
                     </PetArrival>
                   ))}
                 </View>
@@ -270,7 +278,15 @@ export default function PenScreen() {
                     </Typography.Heading>
                   </View>
                   {sleeping.map((pet) => (
-                    <SleepingPet key={pet.id} pet={pet} />
+                    <PressableFeedback
+                      key={pet.id}
+                      testID={`open-pet-${pet.id}`}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Open ${pet.name}, sleeping`}
+                      onPress={() => router.push({ pathname: '/pet/[id]', params: { id: pet.id } })}
+                    >
+                      <SleepingPet pet={pet} />
+                    </PressableFeedback>
                   ))}
                 </View>
               )}
