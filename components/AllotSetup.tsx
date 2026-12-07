@@ -1,14 +1,5 @@
 import * as Haptics from 'expo-haptics';
-import {
-  Button,
-  FieldError,
-  Input,
-  Label,
-  PressableFeedback,
-  Spinner,
-  TextField,
-  Typography,
-} from 'heroui-native';
+import { Button, Spinner, Typography } from 'heroui-native';
 import { ArrowRight, PawPrint } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import {
@@ -22,6 +13,7 @@ import {
 } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 
+import { PetFormFields } from '@/components/PetFormFields';
 import { PetIllustration } from '@/components/PetIllustration';
 import { WeeklyHoursStepper } from '@/components/WeeklyHoursStepper';
 import {
@@ -33,14 +25,6 @@ import {
   type Pet,
 } from '@/lib/allotStore';
 import { penPaint } from '@/lib/penTheme';
-
-const animals = [
-  { animal: 'lion', label: 'Lion', tint: 'bg-pen-honey' },
-  { animal: 'fox', label: 'Fox', tint: 'bg-pen-peach' },
-  { animal: 'panda', label: 'Panda', tint: 'bg-pen-lilac' },
-  { animal: 'sloth', label: 'Sloth', tint: 'bg-pen-honey' },
-  { animal: 'owl', label: 'Owl', tint: 'bg-pen-lilac' },
-] as const;
 
 const titleClass = 'text-[32px] leading-[36px] font-extrabold tracking-[-1.2px]';
 type Stage = 'welcome' | 'hours' | 'pet' | 'review';
@@ -110,12 +94,6 @@ export function AllotSetup({ onComplete }: { onComplete: (data: AllotData) => Pr
     return () => subscription.remove();
   }, [stage, saving, pets.length]);
 
-  function selectAnimal(value: Animal) {
-    if (value === animal) return;
-    setAnimal(value);
-    void Haptics.selectionAsync();
-  }
-
   function addPet() {
     const petName = name.trim();
     const area = lifeArea.trim();
@@ -161,8 +139,6 @@ export function AllotSetup({ onComplete }: { onComplete: (data: AllotData) => Pr
     }
   }
 
-  const nameInvalid = showErrors && !name.trim();
-  const areaInvalid = showErrors && !lifeArea.trim();
   const step = stage === 'welcome' ? 1 : stage === 'hours' ? 2 : 3;
 
   return (
@@ -206,59 +182,15 @@ export function AllotSetup({ onComplete }: { onComplete: (data: AllotData) => Pr
               <Typography.Heading className={titleClass}>
                 {pets.length ? 'Add another pet' : 'Meet your first pet'}
               </Typography.Heading>
-              <TextField isInvalid={nameInvalid}>
-                <Label>Pet name</Label>
-                <Input
-                  className="border-pen-line bg-pen-paper rounded-[16px] border"
-                  value={name}
-                  onChangeText={setName}
-                  maxLength={24}
-                  autoCapitalize="words"
-                />
-                {nameInvalid && <FieldError>Enter a name for your pet.</FieldError>}
-              </TextField>
-              <View className="gap-2" accessibilityRole="radiogroup" accessibilityLabel="Animal">
-                <Typography className="text-sm font-semibold">Animal</Typography>
-                <View className="flex-row gap-1">
-                  {animals.map(({ animal: value, label, tint }) => {
-                    const selected = value === animal;
-                    return (
-                      <PressableFeedback
-                        key={value}
-                        accessibilityRole="radio"
-                        accessibilityState={{ checked: selected }}
-                        accessibilityLabel={label}
-                        onPress={() => selectAnimal(value)}
-                        className={`min-w-0 flex-1 items-center gap-0.5 rounded-[14px] border-2 px-0.5 pt-0.5 pb-1.5 ${tint} ${selected ? 'border-accent' : 'border-transparent'}`}
-                      >
-                        <PetIllustration animal={value} size={43} />
-                        <Typography
-                          className={`text-[11px] ${selected ? 'text-pen-rose-ink font-extrabold' : 'font-medium'}`}
-                          numberOfLines={1}
-                          maxFontSizeMultiplier={1.3}
-                        >
-                          {label}
-                        </Typography>
-                      </PressableFeedback>
-                    );
-                  })}
-                </View>
-              </View>
-              <TextField isInvalid={areaInvalid}>
-                <Label>Life area</Label>
-                <Input
-                  className="border-pen-line bg-pen-paper rounded-[16px] border"
-                  value={lifeArea}
-                  onChangeText={setLifeArea}
-                  maxLength={40}
-                  autoCapitalize="sentences"
-                  placeholder="e.g. Creative projects"
-                  placeholderTextColorClassName="accent-muted"
-                />
-                {areaInvalid && (
-                  <FieldError>Enter the part of your life this pet represents.</FieldError>
-                )}
-              </TextField>
+              <PetFormFields
+                name={name}
+                animal={animal}
+                lifeArea={lifeArea}
+                onNameChange={setName}
+                onAnimalChange={setAnimal}
+                onLifeAreaChange={setLifeArea}
+                showErrors={showErrors}
+              />
             </View>
           )}
           {stage === 'review' && (

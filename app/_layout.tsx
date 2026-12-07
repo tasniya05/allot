@@ -25,6 +25,7 @@ import { initPostHog } from '@/lib/posthog';
 import { registerServiceWorker } from '@/lib/registerServiceWorker';
 import { reportErrorToParent } from '@/lib/reportPreviewError';
 import { InstallPrompt } from '@/components/InstallPrompt';
+import { PenSessionProvider } from '@/lib/penSession';
 
 /**
  * Custom ErrorBoundary that reports React render errors to the parent window (Bilt preview iframe)
@@ -109,9 +110,12 @@ export default function RootLayout() {
       <KeyboardProvider>
         <HeroUINativeProvider>
           <ThemeProvider value={theme === 'dark' ? DarkTheme : DefaultTheme}>
-            <Stack>
-              <Stack.Screen name="(tabs)" options={{ title: 'Home', headerShown: false }} />
-            </Stack>
+            <PenSessionProvider>
+              <Stack>
+                <Stack.Screen name="(tabs)" options={{ title: 'Home', headerShown: false }} />
+                <Stack.Screen name="add-pet" options={{ title: 'Add a pet' }} />
+              </Stack>
+            </PenSessionProvider>
           </ThemeProvider>
           <InstallPrompt />
         </HeroUINativeProvider>

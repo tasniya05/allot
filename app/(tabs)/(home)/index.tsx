@@ -1,15 +1,24 @@
 import * as Haptics from 'expo-haptics';
-import { Stack } from 'expo-router';
+import { Stack, router, useFocusEffect } from 'expo-router';
 import { Button, Skeleton, Typography } from 'heroui-native';
-import { CalendarDays, CloudAlert, Moon, PawPrint } from 'lucide-react-native';
-import { useState } from 'react';
+import { CalendarDays, CloudAlert, Moon, PawPrint, Plus } from 'lucide-react-native';
+import { useCallback, useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { ScrollView, View } from 'react-native';
+import Animated, {
+  Easing,
+  FadeIn,
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withSequence,
+  withTiming,
+} from 'react-native-reanimated';
 
 import { AllotSetup } from '@/components/AllotSetup';
 import { ActivePetCard, SleepingPet, WeeklyCare } from '@/components/PenCards';
 import { PenSettings } from '@/components/PenSettings';
 import { Screen } from '@/components/ui/Screen';
-import { createDemoData, type AllotData } from '@/lib/allotStore';
+import { createDemoData, MAX_ACTIVE_PETS, PET_LIMIT_MESSAGE } from '@/lib/allotStore';
 import {
   getCareThisWeek,
   getDayOfWeek,
@@ -18,12 +27,68 @@ import {
   getTotalCareThisWeek,
 } from '@/lib/care';
 import { penPaint } from '@/lib/penTheme';
-import { formatWeekRange, usePen } from '@/lib/usePen';
+import { formatWeekRange } from '@/lib/usePen';
+import { usePenSession } from '@/lib/penSession';
+
+function PetArrival({
+  arriving,
+  hello,
+  children,
+}: {
+  arriving: boolean;
+  hello: boolean;
+  children: ReactNode;
+}) {
+  const reducedMotion = useReducedMotion();
+  const lift = useSharedValue(0);
+  const opacity = useSharedValue(1);
+  const motion = useAnimatedStyle(() => ({
+    opacity: opacity.get(),
+    transform: [{ translateY: lift.get() }],
+  }));
+  useEffect(() => {
+    if (!hello) return;
+    if (reducedMotion) {
+      opacity.set(0.65);
+      opacity.set(withTiming(1, { duration: 180 }));
+    } else {
+      lift.set(
+        withSequence(
+          withTiming(-7, { duration: 140, easing: Easing.out(Easing.quad) }),
+          withTiming(0, { duration: 200, easing: Easing.inOut(Easing.quad) }),
+        ),
+      );
+    }
+  }, [hello, lift, opacity, reducedMotion]);
+  return (
+    <Animated.View entering={arriving && !reducedMotion ? FadeIn.duration(200) : undefined}>
+      <Animated.View style={motion}>{children}</Animated.View>
+    </Animated.View>
+  );
+}
 
 export default function PenScreen() {
-  const { state, retry, save } = usePen();
-  const [demo, setDemo] = useState<AllotData | null>(null);
-  const data = state.status === 'ready' ? (demo ?? state.data) : null;
+  const { state, retry, save, data, demo, setDemo, saveDisplayedPen, newPetId, setNewPetId } =
+    usePenSession();
+  const [helloId, setHelloId] = useState<string | null>(null);
+  const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
+  const viewportHeight = useRef(0);
+  const activeListBottom = useRef(0);
+
+  useFocusEffect(
+    useCallback(() => {
+      if (!newPetId) return undefined;
+      const timer = setTimeout(() => {
+        scrollRef.current?.scrollTo({
+          y: Math.max(0, activeListBottom.current - viewportHeight.current + 24),
+          animated: false,
+        });
+        setHelloId(newPetId);
+        setNewPetId(null);
+      }, 320);
+      return () => clearTimeout(timer);
+    }, [newPetId, setNewPetId]),
+  );
 
   function toggleDemo() {
     if (demo) {
@@ -37,8 +102,7 @@ export default function PenScreen() {
   async function saveHours(weeklyHours: number) {
     if (!data) return;
     const updated = { ...data, settings: { ...data.settings, weeklyHours } };
-    if (demo) setDemo(updated);
-    else await save(updated);
+    await saveDisplayedPen(updated);
   }
   const active =
     data?.pets
@@ -71,7 +135,14 @@ export default function PenScreen() {
   return (
     <Screen>
       <Stack.Screen options={{ headerShown: false }} />
-      <ScrollView className="flex-1" showsVerticalScrollIndicator={false}>
+      <ScrollView
+        ref={scrollRef}
+        onLayout={({ nativeEvent }) => {
+          viewportHeight.current = nativeEvent.layout.height;
+        }}
+        className="flex-1"
+        showsVerticalScrollIndicator={false}
+      >
         <View className="mx-auto w-full max-w-[552px] px-5 pt-5 pb-7">
           <View className="mb-[19px] flex-row flex-wrap items-center justify-between gap-2">
             <View className="flex-row items-center gap-2">
@@ -135,21 +206,48 @@ export default function PenScreen() {
                 >
                   The pen
                 </Typography.Heading>
-                <Typography className="text-muted text-[12px] font-semibold">
-                  {active.length} active
-                </Typography>
+                <View className="flex-row items-center gap-2.5">
+                  <Typography className="text-muted text-[12px] font-semibold">
+                    {active.length} active
+                  </Typography>
+                  {active.length < MAX_ACTIVE_PETS && (
+                    <Button
+                      testID="add-pet"
+                      isIconOnly
+                      className="size-11"
+                      accessibilityLabel="Add a pet"
+                      onPress={() => router.push('/add-pet')}
+                    >
+                      <Plus size={21} strokeWidth={1.8} color={penPaint.cream} />
+                    </Button>
+                  )}
+                </View>
               </View>
+              {active.length >= MAX_ACTIVE_PETS && (
+                <Typography className="text-muted mb-3 text-sm">{PET_LIMIT_MESSAGE}</Typography>
+              )}
               {active.length ? (
-                <View className="gap-2.5">
+                <View
+                  className="gap-2.5"
+                  onLayout={({ nativeEvent }) => {
+                    const { y, height } = nativeEvent.layout;
+                    activeListBottom.current = y + height;
+                  }}
+                >
                   {active.map((pet, index) => (
-                    <ActivePetCard
+                    <PetArrival
                       key={pet.id}
-                      pet={pet}
-                      care={care[pet.id]}
-                      share={shares[pet.id]}
-                      mood={getMood(care[pet.id], shares[pet.id], getDayOfWeek(state.date))}
-                      index={index}
-                    />
+                      arriving={newPetId === pet.id}
+                      hello={helloId === pet.id}
+                    >
+                      <ActivePetCard
+                        pet={pet}
+                        care={care[pet.id]}
+                        share={shares[pet.id]}
+                        mood={getMood(care[pet.id], shares[pet.id], getDayOfWeek(state.date))}
+                        index={index}
+                      />
+                    </PetArrival>
                   ))}
                 </View>
               ) : (

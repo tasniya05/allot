@@ -35,6 +35,7 @@ export interface AllotData {
 
 const STORAGE_KEY = 'allot:v1';
 export const MAX_ACTIVE_PETS = 5;
+export const PET_LIMIT_MESSAGE = 'Your hands are full. Hibernate a pet to make room.';
 export const MIN_WEEKLY_HOURS = 1;
 export const MAX_WEEKLY_HOURS = 60;
 export const DEFAULT_WEEKLY_HOURS = 10;
