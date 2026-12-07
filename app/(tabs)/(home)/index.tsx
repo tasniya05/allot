@@ -23,15 +23,18 @@ import { getCareThisWeek, getMood, getShares, getTotalCareThisWeek } from '@/lib
 import { penPaint } from '@/lib/penTheme';
 import { formatWeekRange } from '@/lib/usePen';
 import { usePenSession } from '@/lib/penSession';
+import { usePettingSpeech } from '@/lib/usePettingSpeech';
 import { shouldShowCheckIn } from '@/lib/weekPlan';
 
 function PetArrival({
   arriving,
   hello,
+  speaking,
   children,
 }: {
   arriving: boolean;
   hello: boolean;
+  speaking: boolean;
   children: ReactNode;
 }) {
   const reducedMotion = useReducedMotion();
@@ -56,7 +59,10 @@ function PetArrival({
     }
   }, [hello, lift, opacity, reducedMotion]);
   return (
-    <Animated.View entering={arriving && !reducedMotion ? FadeIn.duration(200) : undefined}>
+    <Animated.View
+      style={{ zIndex: speaking ? 1 : 0 }}
+      entering={arriving && !reducedMotion ? FadeIn.duration(200) : undefined}
+    >
       <Animated.View style={motion}>{children}</Animated.View>
     </Animated.View>
   );
@@ -66,6 +72,7 @@ export default function PenScreen() {
   const { state, retry, save, data, demo, setDemo, saveDisplayedPen, newPetId, setNewPetId } =
     usePenSession();
   const [helloId, setHelloId] = useState<string | null>(null);
+  const { speakingPetId, showPettingSpeech } = usePettingSpeech();
   const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
   const viewportHeight = useRef(0);
   const activeListBottom = useRef(0);
@@ -246,28 +253,25 @@ export default function PenScreen() {
                       key={pet.id}
                       arriving={newPetId === pet.id}
                       hello={helloId === pet.id}
+                      speaking={speakingPetId === pet.id}
                     >
-                      <PressableFeedback
-                        testID={`open-pet-${pet.id}`}
-                        accessibilityRole="button"
-                        accessibilityLabel={`Open ${pet.name}, ${pet.lifeArea}`}
-                        onPress={() =>
+                      <ActivePetCard
+                        pet={pet}
+                        care={care[pet.id]}
+                        share={shares[pet.id]}
+                        mood={getMood(
+                          care[pet.id],
+                          shares[pet.id],
+                          data.settings.weekStartDate,
+                          state.date,
+                        )}
+                        index={index}
+                        speaking={speakingPetId === pet.id}
+                        onOpen={() =>
                           router.push({ pathname: '/pet/[id]', params: { id: pet.id } })
                         }
-                      >
-                        <ActivePetCard
-                          pet={pet}
-                          care={care[pet.id]}
-                          share={shares[pet.id]}
-                          mood={getMood(
-                            care[pet.id],
-                            shares[pet.id],
-                            data.settings.weekStartDate,
-                            state.date,
-                          )}
-                          index={index}
-                        />
-                      </PressableFeedback>
+                        onPet={() => showPettingSpeech(pet.id)}
+                      />
                     </PetArrival>
                   ))}
                 </View>
@@ -291,15 +295,11 @@ export default function PenScreen() {
                     </Typography.Heading>
                   </View>
                   {sleeping.map((pet) => (
-                    <PressableFeedback
+                    <SleepingPet
                       key={pet.id}
-                      testID={`open-pet-${pet.id}`}
-                      accessibilityRole="button"
-                      accessibilityLabel={`Open ${pet.name}, sleeping`}
-                      onPress={() => router.push({ pathname: '/pet/[id]', params: { id: pet.id } })}
-                    >
-                      <SleepingPet pet={pet} />
-                    </PressableFeedback>
+                      pet={pet}
+                      onOpen={() => router.push({ pathname: '/pet/[id]', params: { id: pet.id } })}
+                    />
                   ))}
                 </View>
               )}

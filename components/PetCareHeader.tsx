@@ -3,11 +3,13 @@ import { Crown, Moon, PawPrint } from 'lucide-react-native';
 import { View } from 'react-native';
 
 import { animalStyles, moodStyles } from '@/components/PenCards';
+import { PetSpeechBubble } from '@/components/PetSpeechBubble';
 import { PetSprite, type PetReaction } from '@/components/PetSprite';
 import type { Pet } from '@/lib/allotStore';
 import { formatMinutes, type Mood } from '@/lib/care';
 import { penPaint } from '@/lib/penTheme';
-import { petSpeech, sleepingSpeech, wakingSpeech } from '@/lib/petSpeech';
+import { petSpeech, pettingSpeech, sleepingSpeech, wakingSpeech } from '@/lib/petSpeech';
+import { usePettingSpeech } from '@/lib/usePettingSpeech';
 
 const portions = [
   { minutes: 15, label: 'Snack', tint: 'bg-pen-honey' },
@@ -38,17 +40,27 @@ export function PetCareHeader({
   const palette = animalStyles[pet.animal];
   const badge = moodStyles[mood];
   const progress = share > 0 ? Math.min(care / share, 1) : 0;
+  const { speakingPetId, showPettingSpeech } = usePettingSpeech();
   const speech = sleeping
     ? sleepingSpeech
-    : reaction?.kind === 'wake'
-      ? wakingSpeech
-      : petSpeech[pet.animal][mood];
+    : speakingPetId === pet.id
+      ? pettingSpeech[pet.animal]
+      : reaction?.kind === 'wake'
+        ? wakingSpeech
+        : petSpeech[pet.animal][mood];
   return (
     <View className="gap-6 pt-2 pb-2">
       <View
         className={`items-center rounded-[30px] px-4 pt-1 pb-5 ${sleeping ? 'bg-pen-sleep' : palette.tile}`}
       >
-        <PetSprite animal={pet.animal} mood={mood} sleeping={sleeping} reaction={reaction} />
+        <PetSprite
+          animal={pet.animal}
+          mood={mood}
+          sleeping={sleeping}
+          size={164}
+          reaction={reaction}
+          petting={{ id: pet.id, name: pet.name, onPet: () => showPettingSpeech(pet.id) }}
+        />
         <View className="w-full flex-row items-center justify-center gap-2">
           <Typography.Heading className="shrink text-center text-[32px] leading-[38px] font-extrabold tracking-[-1px]">
             {pet.name}
@@ -70,15 +82,7 @@ export function PetCareHeader({
           ))}
         </View>
         <View className="mt-3 items-center">
-          <View className="bg-pen-paper size-3 rotate-45" />
-          <View className="bg-pen-paper -mt-1.5 rounded-[17px] px-4 py-2.5">
-            <Typography
-              className="text-center text-sm font-medium"
-              accessibilityLiveRegion="polite"
-            >
-              {speech}
-            </Typography>
-          </View>
+          <PetSpeechBubble>{speech}</PetSpeechBubble>
         </View>
       </View>
 

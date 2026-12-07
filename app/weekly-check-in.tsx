@@ -16,7 +16,7 @@ import { useRef, useState } from 'react';
 import { FlatList, ScrollView, View } from 'react-native';
 
 import { CheckInCelebration } from '@/components/CheckInCelebration';
-import { PetIllustration } from '@/components/PetIllustration';
+import { PetSprite } from '@/components/PetSprite';
 import { ShareEditorFields } from '@/components/ShareEditor';
 import { Screen } from '@/components/ui/Screen';
 import { MAX_ACTIVE_PETS, PET_LIMIT_MESSAGE, type AllotData, type Pet } from '@/lib/allotStore';
@@ -249,7 +249,7 @@ function CheckInFlow({
               renderItem={({ item }) => (
                 <View className="bg-pen-paper border-pen-line flex-row items-center gap-2.5 rounded-[18px] border px-3 py-2">
                   <View aria-hidden>
-                    <PetIllustration
+                    <PetSprite
                       animal={item.animal}
                       size={46}
                       sleeping={item.status === 'hibernating'}
@@ -358,7 +358,7 @@ function WeekReview({ data, week }: { data: AllotData; week: string }) {
       renderItem={({ item: { pet, planned, given, plannedPercent, givenPercent } }) => (
         <View className="bg-pen-paper border-pen-line flex-row items-center gap-3 rounded-[18px] border px-3 py-3">
           <View aria-hidden>
-            <PetIllustration animal={pet.animal} size={52} sleeping={!planned} />
+            <PetSprite animal={pet.animal} size={52} sleeping={!planned} />
           </View>
           <View className="flex-1 gap-1.5">
             <Typography className="text-base font-bold">{pet.name}</Typography>

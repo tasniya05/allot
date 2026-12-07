@@ -2,7 +2,7 @@ import * as Haptics from 'expo-haptics';
 import { FieldError, Input, Label, PressableFeedback, TextField, Typography } from 'heroui-native';
 import { View } from 'react-native';
 
-import { PetIllustration } from '@/components/PetIllustration';
+import { PetSprite } from '@/components/PetSprite';
 import { type Animal } from '@/lib/allotStore';
 
 const animals = [
@@ -71,7 +71,7 @@ export function PetFormFields({
                 }}
                 className={`min-w-0 flex-1 items-center gap-0.5 rounded-[14px] border-2 px-0.5 pt-0.5 pb-1.5 ${tint} ${selected ? 'border-accent' : 'border-transparent'}`}
               >
-                <PetIllustration animal={value} size={43} />
+                <PetSprite animal={value} size={43} />
                 <Typography
                   className={`text-[11px] ${selected ? 'text-pen-rose-ink font-extrabold' : 'font-medium'}`}
                   numberOfLines={1}

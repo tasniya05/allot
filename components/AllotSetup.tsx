@@ -14,7 +14,7 @@ import {
 import Animated, { FadeIn } from 'react-native-reanimated';
 
 import { PetFormFields } from '@/components/PetFormFields';
-import { PetIllustration } from '@/components/PetIllustration';
+import { PetSprite } from '@/components/PetSprite';
 import { WeeklyHoursStepper } from '@/components/WeeklyHoursStepper';
 import {
   createSetupData,
@@ -56,13 +56,13 @@ function Welcome() {
       >
         <View className="bg-pen-rose-wash absolute top-6 size-[128px] self-center rounded-full" />
         <View className="z-10 -mr-3 mb-0.5">
-          <PetIllustration animal="fox" size={compact ? 82 : 102} delay={450} />
+          <PetSprite animal="fox" size={compact ? 82 : 102} delay={450} />
         </View>
         <View className="z-20 mb-4">
-          <PetIllustration animal="lion" size={compact ? 116 : 136} />
+          <PetSprite animal="lion" size={compact ? 116 : 136} />
         </View>
         <View className="z-10 -ml-3">
-          <PetIllustration animal="panda" size={compact ? 85 : 104} delay={850} />
+          <PetSprite animal="panda" size={compact ? 85 : 104} delay={850} />
         </View>
       </View>
       <Typography className="text-muted mx-auto max-w-[310px] text-center text-base leading-6">
@@ -205,7 +205,7 @@ export function AllotSetup({ onComplete }: { onComplete: (data: AllotData) => Pr
                     entering={index === pets.length - 1 ? FadeIn.duration(180) : undefined}
                     className="border-pen-line bg-pen-paper flex-row items-center gap-3 rounded-[19px] border px-3 py-1.5"
                   >
-                    <PetIllustration animal={pet.animal} size={51} />
+                    <PetSprite animal={pet.animal} size={51} />
                     <View className="min-w-0 flex-1">
                       <Typography className="text-base font-bold">{pet.name}</Typography>
                       <Typography className="text-muted text-sm">{pet.lifeArea}</Typography>

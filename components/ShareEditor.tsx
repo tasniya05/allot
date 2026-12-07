@@ -4,7 +4,7 @@ import { Crown, PawPrint } from 'lucide-react-native';
 import { useRef, useState } from 'react';
 import { ScrollView, View } from 'react-native';
 
-import { PetIllustration } from '@/components/PetIllustration';
+import { PetSprite } from '@/components/PetSprite';
 import type { AllotData, Pet } from '@/lib/allotStore';
 import {
   findPetAboveLead,
@@ -217,7 +217,7 @@ export function ShareEditorFields({
             >
               <View className="flex-row items-center gap-2.5">
                 <View aria-hidden>
-                  <PetIllustration animal={pet.animal} size={47} />
+                  <PetSprite animal={pet.animal} size={47} />
                 </View>
                 <View className="flex-1">
                   <Typography className="text-base font-bold">{pet.name}</Typography>

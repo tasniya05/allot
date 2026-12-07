@@ -12,7 +12,7 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 
-import { PetIllustration } from '@/components/PetIllustration';
+import { PetSprite } from '@/components/PetSprite';
 import type { Pet } from '@/lib/allotStore';
 import { penPaint } from '@/lib/penTheme';
 
@@ -65,12 +65,12 @@ export function CheckInCelebration({ pets, onDone }: { pets: Pet[]; onDone: () =
             <Animated.View className="absolute top-3 left-3" style={sparkleStyle}>
               <Sparkles size={24} strokeWidth={1.8} color={penPaint.crown} />
             </Animated.View>
-            <PetIllustration animal={lead.animal} size={106} />
+            <PetSprite animal={lead.animal} size={106} />
           </View>
         ) : (
           <Animated.View className="flex-row flex-wrap justify-center" style={artStyle}>
             {awake.length ? (
-              awake.map((pet) => <PetIllustration key={pet.id} animal={pet.animal} size={45} />)
+              awake.map((pet) => <PetSprite key={pet.id} animal={pet.animal} size={45} />)
             ) : (
               <Sparkles size={32} strokeWidth={1.8} color={penPaint.crown} />
             )}

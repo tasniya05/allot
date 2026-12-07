@@ -1,12 +1,14 @@
-import { Card, Typography } from 'heroui-native';
+import { Card, PressableFeedback, Typography } from 'heroui-native';
 import { Crown, Moon } from 'lucide-react-native';
 import { View, useWindowDimensions } from 'react-native';
 
-import { PetIllustration } from '@/components/PetIllustration';
+import { PetSpeechBubble } from '@/components/PetSpeechBubble';
+import { PetSprite } from '@/components/PetSprite';
 import { Circle, Path, Svg } from '@/components/ui/primitives/Svg';
 import type { Animal, Pet } from '@/lib/allotStore';
 import { formatMinutes, type Mood } from '@/lib/care';
 import { penPaint } from '@/lib/penTheme';
+import { pettingSpeech } from '@/lib/petSpeech';
 
 export const moodStyles = {
   happy: { label: 'Happy', shell: 'bg-pen-happy', text: 'text-pen-happy-ink' },
@@ -94,18 +96,37 @@ export function WeeklyCare({ remaining, weeklyHours }: { remaining: number; week
   );
 }
 
+type PenCardActions = { pet: Pet; onOpen: () => void };
+
+function OpenPetCard({ pet, onOpen }: Pick<PenCardActions, 'pet' | 'onOpen'>) {
+  return (
+    <PressableFeedback
+      animation={false}
+      className="absolute inset-0"
+      testID={`open-pet-${pet.id}`}
+      accessibilityRole="button"
+      accessibilityLabel={`Open ${pet.name}, ${pet.status === 'hibernating' ? 'sleeping' : pet.lifeArea}`}
+      onPress={onOpen}
+    />
+  );
+}
+
 export function ActivePetCard({
   pet,
   care,
   share,
   mood,
   index,
-}: {
-  pet: Pet;
+  speaking,
+  onOpen,
+  onPet,
+}: PenCardActions & {
   care: number;
   share: number;
   mood: Mood;
   index: number;
+  speaking: boolean;
+  onPet: () => void;
 }) {
   const { width } = useWindowDimensions();
   const lead = pet.isLead;
@@ -121,12 +142,19 @@ export function ActivePetCard({
       className={`flex-row items-center gap-3 rounded-[21px] border p-3 ${lead ? 'border-pen-honey-line bg-pen-honey' : 'border-pen-line bg-pen-paper'}`}
     >
       <View
-        className={`items-center justify-center rounded-[15px] ${lead ? 'bg-pen-honey-line' : palette.tile}`}
+        className={`z-10 items-center justify-center rounded-[15px] ${lead ? 'bg-pen-honey-line' : palette.tile}`}
+        pointerEvents="box-none"
         style={{ width: picture, height: lead ? picture : picture - 5 }}
       >
-        <PetIllustration animal={pet.animal} size={picture + 7} delay={index * 380} />
+        <PetSprite
+          animal={pet.animal}
+          mood={mood}
+          size={picture + 7}
+          delay={index * 380}
+          petting={{ id: pet.id, name: pet.name, onPet }}
+        />
       </View>
-      <View className="min-w-0 flex-1 gap-0.5">
+      <View className="min-w-0 flex-1 gap-0.5" pointerEvents="none">
         <View className="flex-row flex-wrap items-center justify-between gap-x-2 gap-y-0.5">
           <View className="max-w-full flex-row items-center gap-1.5">
             <Typography.Heading
@@ -174,20 +202,31 @@ export function ActivePetCard({
           </Typography>
         </View>
       </View>
+      <OpenPetCard pet={pet} onOpen={onOpen} />
+      {speaking && (
+        <View className="absolute bottom-full left-3 z-20 w-[156px]" pointerEvents="none">
+          <PetSpeechBubble above>{pettingSpeech[pet.animal]}</PetSpeechBubble>
+        </View>
+      )}
     </Card>
   );
 }
 
-export function SleepingPet({ pet }: { pet: Pet }) {
+export function SleepingPet({ pet, onOpen }: PenCardActions) {
   return (
     <Card
       variant="transparent"
       className="bg-pen-sleep flex-row items-center gap-2.5 rounded-[18px] px-3 py-1.5"
     >
-      <View className="opacity-75">
-        <PetIllustration animal={pet.animal} size={62} sleeping />
+      <View className="z-10 opacity-75" pointerEvents="box-none">
+        <PetSprite
+          animal={pet.animal}
+          size={62}
+          sleeping
+          petting={{ id: pet.id, name: pet.name }}
+        />
       </View>
-      <View className="min-w-0 flex-1">
+      <View className="min-w-0 flex-1" pointerEvents="none">
         <Typography className="text-pen-sleep-ink text-[15px] leading-5 font-bold">
           {pet.name}
         </Typography>
@@ -197,6 +236,7 @@ export function SleepingPet({ pet }: { pet: Pet }) {
         <Moon size={13} strokeWidth={1.8} color={penPaint.sleeping} />
         <Typography className="text-pen-sleep-ink text-[12px] font-semibold">Zzz</Typography>
       </View>
+      <OpenPetCard pet={pet} onOpen={onOpen} />
     </Card>
   );
 }

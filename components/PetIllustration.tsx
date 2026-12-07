@@ -1,15 +1,4 @@
-import { useEffect } from 'react';
 import { Ellipse, G } from 'react-native-svg';
-import Animated, {
-  cancelAnimation,
-  Easing,
-  useAnimatedStyle,
-  useReducedMotion,
-  useSharedValue,
-  withDelay,
-  withRepeat,
-  withTiming,
-} from 'react-native-reanimated';
 
 import { Circle, Path, Svg } from '@/components/ui/primitives/Svg';
 import type { Animal } from '@/lib/allotStore';
@@ -268,41 +257,31 @@ export function PetIllustration({
   animal,
   size,
   sleeping = false,
-  delay = 0,
   mood,
 }: {
   animal: Animal;
   size: number;
   sleeping?: boolean;
-  delay?: number;
   mood?: Mood;
 }) {
-  const breath = useSharedValue(0);
-  const reducedMotion = useReducedMotion();
-  useEffect(() => {
-    if (!sleeping && !reducedMotion) {
-      breath.value = withDelay(
-        delay,
-        withRepeat(withTiming(1, { duration: 1840, easing: Easing.inOut(Easing.sin) }), -1, true),
-      );
-    }
-    return () => cancelAnimation(breath);
-  }, [breath, delay, reducedMotion, sleeping]);
-  const pose = useAnimatedStyle(() => ({
-    transform: [{ translateY: breath.value * -2 }, { scale: 1 + breath.value * 0.035 }],
-  }));
+  const capY = { lion: 24, fox: 36, panda: 33, sloth: 34, owl: 36 }[animal];
   return (
-    <Animated.View style={pose} accessible={false}>
-      <Svg width={size} height={size * (108 / 120)} viewBox="0 0 120 108">
-        <Ellipse cx={60} cy={98} rx={32} ry={5} fill={c.outline} opacity={0.11} />
-        {!sleeping && (
-          <G fill={c.outline} opacity={0.34}>
-            <Path d="M18 49l1.7 3.4 3.3 1.5-3.3 1.5L18 59l-1.5-3.6-3.5-1.5 3.5-1.5zm82-16 1 2.2 2.2 1-2.2 1-1 2.2-1-2.2-2.2-1 2.2-1Z" />
-            <Circle cx={24} cy={78} r={1.7} />
-          </G>
-        )}
-        <AnimalDrawing animal={animal} sleeping={sleeping} mood={mood} />
-      </Svg>
-    </Animated.View>
+    <Svg width={size} height={size * (108 / 120)} viewBox="0 0 120 108">
+      <Ellipse cx={60} cy={98} rx={32} ry={5} fill={c.outline} opacity={0.11} />
+      {!sleeping && (
+        <G fill={c.outline} opacity={0.34}>
+          <Path d="M18 49l1.7 3.4 3.3 1.5-3.3 1.5L18 59l-1.5-3.6-3.5-1.5 3.5-1.5zm82-16 1 2.2 2.2 1-2.2 1-1 2.2-1-2.2-2.2-1 2.2-1Z" />
+          <Circle cx={24} cy={78} r={1.7} />
+        </G>
+      )}
+      <AnimalDrawing animal={animal} sleeping={sleeping} mood={mood} />
+      {sleeping && (
+        <G transform={`translate(60 ${capY}) rotate(8)`} stroke={c.owlDeep} strokeWidth={1.7}>
+          <Path d="M-13 1Q-11-13 1-16 11-17 17-6L12-7 10 1Z" fill={c.owl} strokeLinejoin="round" />
+          <Path d="M-13 0Q-2-3 11 0L11 5Q-1 3-13 6Z" fill={c.cream} strokeLinejoin="round" />
+          <Circle cx={17} cy={-5} r={3.2} fill={c.cream} />
+        </G>
+      )}
+    </Svg>
   );
 }
