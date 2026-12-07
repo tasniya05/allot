@@ -1,6 +1,14 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-import { getDayOfWeek, getShares, getWeekStart } from './care';
+import {
+  findPetAboveLead,
+  getDayOfWeek,
+  getShares,
+  getWeekStart,
+  legacyPawWeight,
+  PAW_WEIGHTS,
+  type PawWeight,
+} from './care';
 
 export type Animal = 'lion' | 'fox' | 'panda' | 'sloth' | 'owl';
 
@@ -16,6 +24,7 @@ export interface Pet {
   lifeArea: string;
   status: 'active' | 'hibernating';
   isLead: boolean;
+  weight: PawWeight;
   createdAt: string;
 }
 
@@ -61,6 +70,7 @@ export function createDemoData(now: Date): AllotData {
       lifeArea: 'Career / applications',
       status: 'active',
       isLead: true,
+      weight: legacyPawWeight(true),
       createdAt,
     },
     {
@@ -70,6 +80,7 @@ export function createDemoData(now: Date): AllotData {
       lifeArea: 'LeetCode',
       status: 'active',
       isLead: false,
+      weight: legacyPawWeight(false),
       createdAt,
     },
     {
@@ -79,6 +90,7 @@ export function createDemoData(now: Date): AllotData {
       lifeArea: 'Personal projects',
       status: 'active',
       isLead: false,
+      weight: legacyPawWeight(false),
       createdAt,
     },
     {
@@ -88,6 +100,7 @@ export function createDemoData(now: Date): AllotData {
       lifeArea: 'Rest & sanity',
       status: 'hibernating',
       isLead: false,
+      weight: legacyPawWeight(false),
       createdAt,
     },
   ];
@@ -127,6 +140,12 @@ export async function saveAllot(data: AllotData): Promise<void> {
   if (data.pets.filter((pet) => pet.status === 'active').length > MAX_ACTIVE_PETS) {
     throw new Error('The pen has room for up to five active pets.');
   }
+  if (data.pets.some((pet) => !PAW_WEIGHTS.includes(pet.weight))) {
+    throw new Error('Choose between one and five paws for each pet.');
+  }
+  if (findPetAboveLead(data.pets)) {
+    throw new Error('The lead needs at least as many paws as every active pet.');
+  }
   await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(data));
 }
 
@@ -134,18 +153,24 @@ export async function loadAllot(now: Date): Promise<AllotData | null> {
   const stored = await AsyncStorage.getItem(STORAGE_KEY);
   if (stored === null) return null;
 
-  // Existing pens predate the completion flag and should skip setup.
-  const data: Omit<AllotData, 'setupComplete'> & Partial<Pick<AllotData, 'setupComplete'>> =
-    JSON.parse(stored);
+  type StoredPet = Omit<Pet, 'weight'> & Partial<Pick<Pet, 'weight'>>;
+  const data: Omit<AllotData, 'setupComplete' | 'pets'> & {
+    setupComplete?: true;
+    pets: StoredPet[];
+  } = JSON.parse(stored);
   const weekStartDate = getWeekStart(now).toISOString();
-  if (data.settings.weekStartDate === weekStartDate && data.setupComplete) {
-    return { ...data, setupComplete: true };
-  }
   const updated: AllotData = {
     ...data,
+    pets: data.pets.map((pet) => ({ ...pet, weight: pet.weight ?? legacyPawWeight(pet.isLead) })),
     setupComplete: true,
     settings: { ...data.settings, weekStartDate },
   };
-  await saveAllot(updated);
+  if (
+    !data.setupComplete ||
+    data.settings.weekStartDate !== weekStartDate ||
+    data.pets.some((pet) => pet.weight == null)
+  ) {
+    await saveAllot(updated);
+  }
   return updated;
 }

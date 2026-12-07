@@ -5,7 +5,8 @@ import { View } from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
 
 import { type AllotData, type Pet } from '@/lib/allotStore';
-import { getShares } from '@/lib/care';
+import { getShares, withNewPet } from '@/lib/care';
+import { animateShare } from '@/lib/shareMotion';
 import { penPaint } from '@/lib/penTheme';
 
 function formatShare(minutes: number) {
@@ -20,21 +21,14 @@ export function PetSharePreview({ data, draft }: { data: AllotData; draft: Pet }
 
   useEffect(() => {
     if (reducedMotion || !hasName) return undefined;
-    let start: number | undefined;
-    let frame = requestAnimationFrame(function tick(now: number) {
-      start ??= now;
-      const elapsed = Math.min(1, (now - start) / 650);
-      setProgress(1 - (1 - elapsed) ** 3);
-      if (elapsed < 1) frame = requestAnimationFrame(tick);
-    });
-    return () => cancelAnimationFrame(frame);
+    return animateShare(setProgress);
   }, [hasName, reducedMotion]);
 
   const active = data.pets
     .filter((pet) => pet.status === 'active')
     .sort((a, b) => Number(b.isLead) - Number(a.isLead));
   const before = getShares(data.pets, data.settings.weeklyHours);
-  const after = getShares([...data.pets, draft], data.settings.weeklyHours);
+  const after = getShares(withNewPet(data.pets, draft), data.settings.weeklyHours);
   const name = draft.name || 'New pet';
   const shownProgress = reducedMotion || !hasName ? 1 : progress;
 

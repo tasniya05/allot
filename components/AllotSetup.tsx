@@ -24,6 +24,7 @@ import {
   type Animal,
   type Pet,
 } from '@/lib/allotStore';
+import { DEFAULT_PAW_WEIGHT } from '@/lib/care';
 import { penPaint } from '@/lib/penTheme';
 
 const titleClass = 'text-[32px] leading-[36px] font-extrabold tracking-[-1.2px]';
@@ -113,6 +114,7 @@ export function AllotSetup({ onComplete }: { onComplete: (data: AllotData) => Pr
         lifeArea: area,
         status: 'active',
         isLead: false,
+        weight: DEFAULT_PAW_WEIGHT,
         createdAt,
       },
     ]);

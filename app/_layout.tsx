@@ -114,6 +114,7 @@ export default function RootLayout() {
               <Stack>
                 <Stack.Screen name="(tabs)" options={{ title: 'Home', headerShown: false }} />
                 <Stack.Screen name="add-pet" options={{ title: 'Add a pet' }} />
+                <Stack.Screen name="adjust-shares" options={{ title: 'Adjust shares' }} />
               </Stack>
             </PenSessionProvider>
           </ThemeProvider>
