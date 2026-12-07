@@ -71,13 +71,12 @@ export default function AddPetScreen() {
           headerTintColor: foreground,
           headerShadowVisible: false,
           contentStyle: { backgroundColor: background },
-          headerRight: navigation.canGoBack()
-            ? undefined
-            : () => (
-                <Button size="sm" variant="ghost" onPress={() => router.dismissTo('/')}>
-                  <Button.Label>Pen</Button.Label>
-                </Button>
-              ),
+          headerRight: ({ canGoBack }) =>
+            canGoBack ? null : (
+              <Button size="sm" variant="ghost" onPress={() => router.dismissTo('/')}>
+                <Button.Label>Pen</Button.Label>
+              </Button>
+            ),
         }}
       />
       <KeyboardAvoidingView
