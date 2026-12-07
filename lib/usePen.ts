@@ -24,11 +24,7 @@ export function usePen() {
     (data: AllotData) =>
       enqueue(async () => {
         const date = new Date();
-        const updated: AllotData = {
-          ...data,
-          settings: { ...data.settings, weekStartDate: getWeekStart(date).toISOString() },
-        };
-        await saveAllot(updated);
+        const updated = await saveAllot(data, date);
         setState({ status: 'ready', data: updated, date });
       }),
     [enqueue],

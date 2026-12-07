@@ -9,6 +9,9 @@ import {
   PAW_WEIGHTS,
   type PawWeight,
 } from './care';
+import { getWeekRecord, MAX_ACTIVE_PETS, snapshotPlan, syncCurrentWeek } from './weekPlan';
+
+export { MAX_ACTIVE_PETS } from './weekPlan';
 
 export type Animal = 'lion' | 'fox' | 'panda' | 'sloth' | 'owl';
 
@@ -35,25 +38,36 @@ export interface CareLog {
   timestamp: string;
 }
 
+export interface WeekRecord {
+  weekStartDate: string;
+  weeklyHours: number;
+  leadPetId: string | null;
+  plannedMinutes: Record<string, number>;
+  checkInDone: boolean;
+}
+
 export interface AllotData {
   settings: Settings;
   pets: Pet[];
   careLogs: CareLog[];
+  weekRecords: WeekRecord[];
+  nextWeekPlan?: { weekStartDate: string; pets: Pet[] };
   setupComplete: true;
 }
 
 const STORAGE_KEY = 'allot:v1';
-export const MAX_ACTIVE_PETS = 5;
 export const PET_LIMIT_MESSAGE = 'Your hands are full. Hibernate a pet to make room.';
 export const MIN_WEEKLY_HOURS = 1;
 export const MAX_WEEKLY_HOURS = 60;
 export const DEFAULT_WEEKLY_HOURS = 10;
 
 export function createSetupData(weeklyHours: number, pets: Pet[], now: Date): AllotData {
+  const settings = { weeklyHours, weekStartDate: getWeekStart(now).toISOString() };
   return {
-    settings: { weeklyHours, weekStartDate: getWeekStart(now).toISOString() },
+    settings,
     pets,
     careLogs: [],
+    weekRecords: [snapshotPlan(settings, pets)],
     setupComplete: true,
   };
 }
@@ -119,10 +133,17 @@ export function createDemoData(now: Date): AllotData {
       monday.getTime() + ((now.getTime() - monday.getTime()) * (index + 1)) / 5,
     ).toISOString(),
   }));
-  return { settings, pets, careLogs, setupComplete: true };
+  return {
+    settings,
+    pets,
+    careLogs,
+    weekRecords: [snapshotPlan(settings, pets)],
+    setupComplete: true,
+  };
 }
 
-export async function saveAllot(data: AllotData): Promise<void> {
+export async function saveAllot(input: AllotData, now: Date): Promise<AllotData> {
+  const data = syncCurrentWeek(input, now);
   const { weeklyHours } = data.settings;
   if (
     !Number.isInteger(weeklyHours) ||
@@ -147,6 +168,7 @@ export async function saveAllot(data: AllotData): Promise<void> {
     throw new Error('The lead needs at least as many paws as every active pet.');
   }
   await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+  return data;
 }
 
 export async function loadAllot(now: Date): Promise<AllotData | null> {
@@ -154,23 +176,25 @@ export async function loadAllot(now: Date): Promise<AllotData | null> {
   if (stored === null) return null;
 
   type StoredPet = Omit<Pet, 'weight'> & Partial<Pick<Pet, 'weight'>>;
-  const data: Omit<AllotData, 'setupComplete' | 'pets'> & {
+  const data: Omit<AllotData, 'setupComplete' | 'pets' | 'weekRecords'> & {
     setupComplete?: true;
     pets: StoredPet[];
+    weekRecords?: WeekRecord[];
   } = JSON.parse(stored);
   const weekStartDate = getWeekStart(now).toISOString();
   const updated: AllotData = {
     ...data,
     pets: data.pets.map((pet) => ({ ...pet, weight: pet.weight ?? legacyPawWeight(pet.isLead) })),
+    weekRecords: data.weekRecords ?? [],
     setupComplete: true,
-    settings: { ...data.settings, weekStartDate },
   };
   if (
     !data.setupComplete ||
     data.settings.weekStartDate !== weekStartDate ||
+    !getWeekRecord(updated.weekRecords, weekStartDate) ||
     data.pets.some((pet) => pet.weight == null)
   ) {
-    await saveAllot(updated);
+    return saveAllot(updated, now);
   }
   return updated;
 }

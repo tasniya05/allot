@@ -1,4 +1,49 @@
-import type { CareLog, Pet } from './allotStore';
+import type { CareLog, Pet, WeekRecord } from './allotStore';
+
+export function getWeekSummary(record: WeekRecord, pets: readonly Pet[], logs: readonly CareLog[]) {
+  const actualByPet = new Map<string, number>();
+  let actual = 0;
+  for (const log of getLogsThisWeek(logs, record.weekStartDate)) {
+    actual += log.minutes;
+    actualByPet.set(log.petId, (actualByPet.get(log.petId) ?? 0) + log.minutes);
+  }
+  const entries = pets
+    .filter((pet) => Object.hasOwn(record.plannedMinutes, pet.id))
+    .map((pet) => {
+      const planned = record.plannedMinutes[pet.id];
+      const given = actualByPet.get(pet.id) ?? 0;
+      const scale = Math.max(planned, given, 1);
+      return {
+        pet,
+        planned,
+        given,
+        plannedPercent: (planned / scale) * 100,
+        givenPercent: (given / scale) * 100,
+      };
+    });
+  const total = record.weeklyHours * 60;
+  const active = entries.filter((entry) => entry.planned > 0);
+  const totals = `You gave ${formatMinutes(actual)} of your ${formatMinutes(total)}.`;
+  if (actual < total * 0.35) return { entries, message: `A light week. That happens. ${totals}` };
+  if (
+    active.length &&
+    active.every(({ planned, given }) => Math.abs(given - planned) <= planned * 0.15)
+  ) {
+    return { entries, message: 'Spot on: every pet got close to its share.' };
+  }
+  const most = entries.find(
+    (entry) =>
+      entry.given > 0 && entries.every((other) => entry === other || entry.given > other.given),
+  );
+  const lead = pets.find((pet) => pet.id === record.leadPetId);
+  return {
+    entries,
+    message:
+      most && lead && most.pet.id !== lead.id
+        ? `${totals} ${most.pet.name} got the most care, even though ${lead.name} was the lead.`
+        : totals,
+  };
+}
 
 export type Mood = 'happy' | 'okay' | 'hungry';
 

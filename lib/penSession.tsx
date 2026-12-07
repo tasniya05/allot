@@ -2,15 +2,21 @@ import { createContext, use, useState, type ReactNode } from 'react';
 
 import { type AllotData } from './allotStore';
 import { usePen } from './usePen';
+import { syncCurrentWeek } from './weekPlan';
 
 function usePenSessionState() {
   const pen = usePen();
   const [demo, setDemo] = useState<AllotData | null>(null);
   const [newPetId, setNewPetId] = useState<string | null>(null);
-  const data = pen.state.status === 'ready' ? (demo ?? pen.state.data) : null;
+  const data =
+    pen.state.status === 'ready'
+      ? demo
+        ? syncCurrentWeek(demo, pen.state.date)
+        : pen.state.data
+      : null;
 
   async function saveDisplayedPen(updated: AllotData) {
-    if (demo) setDemo(updated);
+    if (demo) setDemo(syncCurrentWeek(updated, new Date()));
     else await pen.save(updated);
   }
 

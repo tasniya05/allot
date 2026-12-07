@@ -23,6 +23,7 @@ import { getCareThisWeek, getMood, getShares, getTotalCareThisWeek } from '@/lib
 import { penPaint } from '@/lib/penTheme';
 import { formatWeekRange } from '@/lib/usePen';
 import { usePenSession } from '@/lib/penSession';
+import { shouldShowCheckIn } from '@/lib/weekPlan';
 
 function PetArrival({
   arriving,
@@ -191,6 +192,18 @@ export default function PenScreen() {
                 <Typography className="text-pen-rose-ink bg-pen-rose-wash mb-2 self-start rounded-full px-3 py-1 text-xs font-semibold">
                   Demo pen
                 </Typography>
+              )}
+              {shouldShowCheckIn(data, state.date) && (
+                <PressableFeedback
+                  testID="weekly-check-in-banner"
+                  accessibilityRole="button"
+                  className="bg-pen-sleep mb-3 min-h-12 flex-row items-center justify-between rounded-[18px] px-4 py-2.5"
+                  onPress={() => router.push('/weekly-check-in')}
+                >
+                  <Typography className="text-pen-sleep-ink flex-1 text-base font-bold">
+                    It's check-in time 🌙
+                  </Typography>
+                </PressableFeedback>
               )}
               <WeeklyCare remaining={remaining} weeklyHours={data.settings.weeklyHours} />
               <View className="mt-6 mb-2.5 flex-row flex-wrap items-center justify-between gap-2">
