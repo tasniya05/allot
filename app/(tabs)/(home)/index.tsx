@@ -1,56 +1,141 @@
-import { useState } from 'react';
-import { router, Stack } from 'expo-router';
-import { Button, Typography } from 'heroui-native';
-import { View } from 'react-native';
+import { Stack } from 'expo-router';
+import { Button, Skeleton, Typography } from 'heroui-native';
+import { CalendarDays, CloudAlert, Moon, PawPrint } from 'lucide-react-native';
+import { ScrollView, View } from 'react-native';
 
+import { ActivePetCard, SleepingPet, WeeklyCare } from '@/components/PenCards';
 import { Screen } from '@/components/ui/Screen';
-import { Sheet } from '@/components/ui/Sheet';
+import {
+  getCareThisWeek,
+  getDayOfWeek,
+  getMood,
+  getShares,
+  getTotalCareThisWeek,
+} from '@/lib/care';
+import { penPaint } from '@/lib/penTheme';
+import { formatWeekRange, usePen } from '@/lib/usePen';
 
-export default function Home() {
-  return <ScreenContent />;
-}
-
-function ScreenContent() {
-  const [aboutOpen, setAboutOpen] = useState(false);
+export default function PenScreen() {
+  const { state, retry } = usePen();
+  const data = state.status === 'ready' ? state.data : null;
+  const active =
+    data?.pets
+      .filter((pet) => pet.status === 'active')
+      .sort((a, b) => Number(b.isLead) - Number(a.isLead)) ?? [];
+  const sleeping = data?.pets.filter((pet) => pet.status === 'hibernating') ?? [];
+  const shares = data ? getShares(data.pets, data.settings.weeklyHours) : {};
+  const care = data
+    ? Object.fromEntries(
+        data.pets.map((pet) => [
+          pet.id,
+          getCareThisWeek(pet.id, data.careLogs, data.settings.weekStartDate),
+        ]),
+      )
+    : {};
+  const remaining = data
+    ? data.settings.weeklyHours * 60 -
+      getTotalCareThisWeek(data.careLogs, data.settings.weekStartDate)
+    : 0;
 
   return (
     <Screen>
-      <Stack.Screen
-        options={{
-          title: 'Home',
-        }}
-      />
-      <View className="flex-1 items-center justify-center gap-6 px-6">
-        <View className="gap-4">
-          <Typography.Heading type="h2" align="center">
-            Welcome to Your App
-          </Typography.Heading>
-          <Typography.Paragraph align="center" color="muted">
-            This is your starting point. Start building something amazing!
-          </Typography.Paragraph>
-        </View>
-        <View className="gap-3">
-          <Button variant="secondary" onPress={() => setAboutOpen(true)}>
-            About this app
-          </Button>
-          <Button variant="secondary" onPress={() => router.push('/feedback')}>
-            Send feedback
-          </Button>
-        </View>
-      </View>
+      <Stack.Screen options={{ headerShown: false }} />
+      <ScrollView className="flex-1" showsVerticalScrollIndicator={false}>
+        <View className="mx-auto w-full max-w-[552px] px-5 pt-5 pb-7">
+          <View className="mb-[19px] flex-row flex-wrap items-center justify-between gap-2">
+            <View className="flex-row items-center gap-2">
+              <View
+                className="bg-pen-rose-wash size-9 items-center justify-center rounded-[13px]"
+                accessible={false}
+              >
+                <PawPrint size={19} strokeWidth={1.8} color={penPaint.doodle} />
+              </View>
+              <Typography className="text-[30px] leading-9 font-extrabold tracking-[-1.45px]">
+                Allot
+              </Typography>
+            </View>
+            {state.status === 'ready' && (
+              <View className="border-pen-line bg-pen-paper flex-row items-center gap-1.5 rounded-full border px-2.5 py-1.5">
+                <CalendarDays size={13} strokeWidth={1.8} color={penPaint.outline} />
+                <Typography className="text-muted text-[12px] font-semibold" numberOfLines={1}>
+                  {formatWeekRange(state.date)}
+                </Typography>
+              </View>
+            )}
+          </View>
 
-      <Sheet isPresented={aboutOpen} onDismiss={() => setAboutOpen(false)}>
-        <Sheet.Header title="About this app" description="Your starting point, built with Bilt." />
-        <Sheet.Body>
-          <Typography.Paragraph>
-            Tell Bilt what you want to build, and it turns the idea into screens, navigation and
-            data.
-          </Typography.Paragraph>
-        </Sheet.Body>
-        <Sheet.Footer>
-          <Button onPress={() => setAboutOpen(false)}>Start building</Button>
-        </Sheet.Footer>
-      </Sheet>
+          {state.status === 'loading' && (
+            <View className="gap-3" accessibilityLabel="Loading the pen">
+              <Skeleton className="h-[161px] rounded-[26px]" />
+              <Skeleton className="mt-10 h-[123px] rounded-[21px]" />
+              <Skeleton className="h-[106px] rounded-[21px]" />
+              <Skeleton className="h-[106px] rounded-[21px]" />
+            </View>
+          )}
+          {state.status === 'error' && (
+            <View className="bg-pen-rose-wash items-center gap-3 rounded-[24px] p-6">
+              <CloudAlert size={26} strokeWidth={1.8} color={penPaint.doodle} />
+              <Typography className="text-foreground">Couldn’t load your pen.</Typography>
+              <Button onPress={retry}>
+                <Button.Label>Try again</Button.Label>
+              </Button>
+            </View>
+          )}
+          {state.status === 'ready' && (
+            <>
+              <WeeklyCare remaining={remaining} weeklyHours={state.data.settings.weeklyHours} />
+              <View className="mt-6 mb-2.5 flex-row flex-wrap items-center justify-between gap-2">
+                <Typography.Heading
+                  type="h2"
+                  className="text-[25px] leading-8 font-extrabold tracking-[-0.85px]"
+                >
+                  The pen
+                </Typography.Heading>
+                <Typography className="text-muted text-[12px] font-semibold">
+                  {active.length} active
+                </Typography>
+              </View>
+              {active.length ? (
+                <View className="gap-2.5">
+                  {active.map((pet, index) => (
+                    <ActivePetCard
+                      key={pet.id}
+                      pet={pet}
+                      care={care[pet.id]}
+                      share={shares[pet.id]}
+                      mood={getMood(care[pet.id], shares[pet.id], getDayOfWeek(state.date))}
+                      index={index}
+                    />
+                  ))}
+                </View>
+              ) : (
+                <View className="border-pen-line flex-row items-center gap-2.5 rounded-[18px] border p-4">
+                  <PawPrint size={19} strokeWidth={1.8} color={penPaint.outline} />
+                  <Typography className="text-muted flex-1">
+                    Active pets will appear here.
+                  </Typography>
+                </View>
+              )}
+              {!!sleeping.length && (
+                <View className="mt-6 gap-2">
+                  <View className="flex-row items-center gap-2">
+                    <Moon size={15} strokeWidth={1.8} color={penPaint.sleeping} />
+                    <Typography.Heading
+                      type="h2"
+                      className="text-pen-sleep-ink text-[16px] leading-6 font-bold"
+                    >
+                      Sleeping
+                    </Typography.Heading>
+                  </View>
+                  {sleeping.map((pet) => (
+                    <SleepingPet key={pet.id} pet={pet} />
+                  ))}
+                </View>
+              )}
+            </>
+          )}
+        </View>
+      </ScrollView>
     </Screen>
   );
 }

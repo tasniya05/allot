@@ -18,7 +18,12 @@ export default function Feedback() {
         <View className="gap-5 p-6">
           <TextField>
             <Label>Name</Label>
-            <Input value={name} onChangeText={setName} placeholder="Your name" autoComplete="name" />
+            <Input
+              value={name}
+              onChangeText={setName}
+              placeholder="Your name"
+              autoComplete="name"
+            />
           </TextField>
           <TextField>
             <Label>Email</Label>
@@ -33,7 +38,11 @@ export default function Feedback() {
           </TextField>
           <TextField isRequired>
             <Label>Message</Label>
-            <TextArea value={message} onChangeText={setMessage} placeholder="What should we know?" />
+            <TextArea
+              value={message}
+              onChangeText={setMessage}
+              placeholder="What should we know?"
+            />
           </TextField>
           <Button isDisabled={!message.trim()} onPress={() => router.back()}>
             Send

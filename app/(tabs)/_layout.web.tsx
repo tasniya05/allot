@@ -1,8 +1,9 @@
 import { Home } from 'lucide-react-native';
-import { Tabs } from 'expo-router';
+import { Tabs, usePathname } from 'expo-router';
 import { useThemeColor } from 'heroui-native';
 
 export default function TabLayout() {
+  const isPen = usePathname() === '/';
   const [background, border, accent, muted] = useThemeColor([
     'background',
     'border',
@@ -18,6 +19,7 @@ export default function TabLayout() {
         tabBarStyle: {
           backgroundColor: background,
           borderTopColor: border,
+          display: isPen ? 'none' : 'flex',
         },
         tabBarActiveTintColor: accent,
         tabBarInactiveTintColor: muted,
