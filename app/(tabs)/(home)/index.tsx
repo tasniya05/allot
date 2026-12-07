@@ -201,7 +201,7 @@ export default function PenScreen() {
                   onPress={() => router.push('/weekly-check-in')}
                 >
                   <Typography className="text-pen-sleep-ink flex-1 text-base font-bold">
-                    It's check-in time 🌙
+                    It&apos;s check-in time 🌙
                   </Typography>
                 </PressableFeedback>
               )}
