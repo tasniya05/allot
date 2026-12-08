@@ -137,78 +137,80 @@ export function ActivePetCard({
   const badge = moodStyles[mood];
 
   return (
-    <Card
-      variant="transparent"
-      className={`flex-row items-center gap-3 rounded-[21px] border p-3 ${lead ? 'border-pen-honey-line bg-pen-honey' : 'border-pen-line bg-pen-paper'}`}
-    >
-      <View
-        className={`z-10 items-center justify-center rounded-[15px] ${lead ? 'bg-pen-honey-line' : palette.tile}`}
-        pointerEvents="box-none"
-        style={{ width: picture, height: lead ? picture : picture - 5 }}
+    <View>
+      <Card
+        variant="transparent"
+        className={`flex-row items-center gap-3 rounded-[21px] border p-3 ${lead ? 'border-pen-honey-line bg-pen-honey' : 'border-pen-line bg-pen-paper'}`}
       >
-        <PetSprite
-          animal={pet.animal}
-          mood={mood}
-          size={picture + 7}
-          delay={index * 380}
-          petting={{ id: pet.id, name: pet.name, onPet }}
-        />
-      </View>
-      <View className="min-w-0 flex-1 gap-0.5" pointerEvents="none">
-        <View className="flex-row flex-wrap items-center justify-between gap-x-2 gap-y-0.5">
-          <View className="max-w-full flex-row items-center gap-1.5">
-            <Typography.Heading
-              type="h3"
-              className="shrink text-[19px] leading-6 font-bold tracking-[-0.45px]"
-              numberOfLines={1}
-            >
-              {pet.name}
-            </Typography.Heading>
-            {lead && (
-              <View accessible accessibilityLabel="Lead pet">
-                <Crown size={14} strokeWidth={1.8} color={penPaint.crown} />
-              </View>
-            )}
+        <View
+          className={`z-10 items-center justify-center rounded-[15px] ${lead ? 'bg-pen-honey-line' : palette.tile}`}
+          pointerEvents="box-none"
+          style={{ width: picture, height: lead ? picture : picture - 5 }}
+        >
+          <PetSprite
+            animal={pet.animal}
+            mood={mood}
+            size={picture + 7}
+            delay={index * 380}
+            petting={{ id: pet.id, name: pet.name, onPet }}
+          />
+        </View>
+        <View className="min-w-0 flex-1 gap-0.5" pointerEvents="none">
+          <View className="flex-row flex-wrap items-center justify-between gap-x-2 gap-y-0.5">
+            <View className="max-w-full flex-row items-center gap-1.5">
+              <Typography.Heading
+                type="h3"
+                className="shrink text-[19px] leading-6 font-bold tracking-[-0.45px]"
+                numberOfLines={1}
+              >
+                {pet.name}
+              </Typography.Heading>
+              {lead && (
+                <View accessible accessibilityLabel="Lead pet">
+                  <Crown size={14} strokeWidth={1.8} color={penPaint.crown} />
+                </View>
+              )}
+            </View>
+            <View className={`rounded-full px-2 py-0.5 ${badge.shell}`}>
+              <Typography
+                className={`text-[11px] leading-4 font-bold ${badge.text}`}
+                numberOfLines={1}
+              >
+                {badge.label}
+              </Typography>
+            </View>
           </View>
-          <View className={`rounded-full px-2 py-0.5 ${badge.shell}`}>
-            <Typography
-              className={`text-[11px] leading-4 font-bold ${badge.text}`}
-              numberOfLines={1}
+          <Typography className="text-muted text-[13px] leading-[18px]" numberOfLines={2}>
+            {pet.lifeArea}
+          </Typography>
+          <View
+            className="mt-2 gap-1.5"
+            accessible
+            accessibilityLabel={`${formatMinutes(care)} of ${formatMinutes(share)} care`}
+            accessibilityRole="progressbar"
+            accessibilityValue={{ min: 0, max: 100, now: Math.round(progress * 100) }}
+          >
+            <View
+              className={`h-[6px] overflow-hidden rounded-full ${lead ? 'bg-pen-honey-track' : 'bg-pen-track'}`}
             >
-              {badge.label}
+              <View
+                className={`h-full rounded-full ${palette.fill}`}
+                style={{ width: `${progress * 100}%` }}
+              />
+            </View>
+            <Typography className="text-muted text-[11px] leading-4 font-semibold tabular-nums">
+              {formatMinutes(care)} / {formatMinutes(share)}
             </Typography>
           </View>
         </View>
-        <Typography className="text-muted text-[13px] leading-[18px]" numberOfLines={2}>
-          {pet.lifeArea}
-        </Typography>
-        <View
-          className="mt-2 gap-1.5"
-          accessible
-          accessibilityLabel={`${formatMinutes(care)} of ${formatMinutes(share)} care`}
-          accessibilityRole="progressbar"
-          accessibilityValue={{ min: 0, max: 100, now: Math.round(progress * 100) }}
-        >
-          <View
-            className={`h-[6px] overflow-hidden rounded-full ${lead ? 'bg-pen-honey-track' : 'bg-pen-track'}`}
-          >
-            <View
-              className={`h-full rounded-full ${palette.fill}`}
-              style={{ width: `${progress * 100}%` }}
-            />
-          </View>
-          <Typography className="text-muted text-[11px] leading-4 font-semibold tabular-nums">
-            {formatMinutes(care)} / {formatMinutes(share)}
-          </Typography>
-        </View>
-      </View>
-      <OpenPetCard pet={pet} onOpen={onOpen} />
+        <OpenPetCard pet={pet} onOpen={onOpen} />
+      </Card>
       {speaking && (
         <View className="absolute bottom-full left-3 z-20 w-[156px]" pointerEvents="none">
           <PetSpeechBubble above>{pettingSpeech[pet.animal]}</PetSpeechBubble>
         </View>
       )}
-    </Card>
+    </View>
   );
 }
 
