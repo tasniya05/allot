@@ -20,6 +20,7 @@ import { PenSettings } from '@/components/PenSettings';
 import { Screen } from '@/components/ui/Screen';
 import { createDemoData, MAX_ACTIVE_PETS, PET_LIMIT_MESSAGE } from '@/lib/allotStore';
 import { getCareThisWeek, getMood, getShares, getTotalCareThisWeek } from '@/lib/care';
+import { getOpenTasks } from '@/lib/tasks';
 import { penPaint } from '@/lib/penTheme';
 import { formatWeekRange } from '@/lib/usePen';
 import { usePenSession } from '@/lib/penSession';
@@ -266,6 +267,7 @@ export default function PenScreen() {
                           state.date,
                         )}
                         index={index}
+                        nextTask={getOpenTasks(data.tasks, pet.id)[0]?.title}
                         pettingLine={bubble?.petId === pet.id ? bubble.line : undefined}
                         onOpen={() =>
                           router.push({ pathname: '/pet/[id]', params: { id: pet.id } })

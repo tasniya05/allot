@@ -9,6 +9,7 @@ import {
   PAW_WEIGHTS,
   type PawWeight,
 } from './care';
+import type { Task } from './tasks';
 import { getWeekRecord, MAX_ACTIVE_PETS, snapshotPlan, syncCurrentWeek } from './weekPlan';
 
 export { MAX_ACTIVE_PETS } from './weekPlan';
@@ -36,6 +37,8 @@ export interface CareLog {
   petId: string;
   minutes: number;
   timestamp: string;
+  taskId?: string;
+  taskTitle?: string;
 }
 
 export interface WeekRecord {
@@ -50,6 +53,7 @@ export interface AllotData {
   settings: Settings;
   pets: Pet[];
   careLogs: CareLog[];
+  tasks: Task[];
   weekRecords: WeekRecord[];
   nextWeekPlan?: { weekStartDate: string; pets: Pet[] };
   setupComplete: true;
@@ -67,6 +71,7 @@ export function createSetupData(weeklyHours: number, pets: Pet[], now: Date): Al
     settings,
     pets,
     careLogs: [],
+    tasks: [],
     weekRecords: [snapshotPlan(settings, pets)],
     setupComplete: true,
   };
@@ -137,6 +142,7 @@ export function createDemoData(now: Date): AllotData {
     settings,
     pets,
     careLogs,
+    tasks: [],
     weekRecords: [snapshotPlan(settings, pets)],
     setupComplete: true,
   };
@@ -176,7 +182,8 @@ export async function loadAllot(now: Date): Promise<AllotData | null> {
   if (stored === null) return null;
 
   type StoredPet = Omit<Pet, 'weight'> & Partial<Pick<Pet, 'weight'>>;
-  const data: Omit<AllotData, 'setupComplete' | 'pets' | 'weekRecords'> & {
+  const data: Omit<AllotData, 'setupComplete' | 'pets' | 'weekRecords' | 'tasks'> & {
+    tasks?: Task[];
     setupComplete?: true;
     pets: StoredPet[];
     weekRecords?: WeekRecord[];
@@ -186,10 +193,12 @@ export async function loadAllot(now: Date): Promise<AllotData | null> {
     ...data,
     pets: data.pets.map((pet) => ({ ...pet, weight: pet.weight ?? legacyPawWeight(pet.isLead) })),
     weekRecords: data.weekRecords ?? [],
+    tasks: data.tasks ?? [],
     setupComplete: true,
   };
   if (
     !data.setupComplete ||
+    data.tasks == null ||
     data.settings.weekStartDate !== weekStartDate ||
     !getWeekRecord(updated.weekRecords, weekStartDate) ||
     data.pets.some((pet) => pet.weight == null)

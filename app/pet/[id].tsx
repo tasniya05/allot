@@ -14,12 +14,13 @@ import {
 } from 'heroui-native';
 import { BookOpen, Moon, Sun } from 'lucide-react-native';
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
-import { FlatList, Keyboard, KeyboardAvoidingView, Platform, View } from 'react-native';
+import { FlatList, Keyboard, KeyboardAvoidingView, Platform, ScrollView, View } from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
 
 import { CareLogRow } from '@/components/CareLogRow';
 import { PetCareHeader } from '@/components/PetCareHeader';
 import type { PetReaction } from '@/components/PetSprite';
+import { PetTasks } from '@/components/PetTasks';
 import { Screen } from '@/components/ui/Screen';
 import {
   MAX_ACTIVE_PETS,
@@ -31,6 +32,7 @@ import {
 import { findPetAboveLead, getLogsThisWeek, getMood, getShares } from '@/lib/care';
 import { usePenSession } from '@/lib/penSession';
 import { penPaint } from '@/lib/penTheme';
+import { addTask, completeTask, getDoneThisWeek, getOpenTasks, MAX_OPEN_TASKS } from '@/lib/tasks';
 
 const UNDO_MS = 5000;
 const returnToPen = () => router.dismissTo('/');
@@ -112,7 +114,9 @@ function PetDetail({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [confirmNap, setConfirmNap] = useState(false);
-  const [custom, setCustom] = useState(false);
+  const [careEntry, setCareEntry] = useState<{ minutes: number | null; taskId?: string } | null>(
+    null,
+  );
   const [draft, setDraft] = useState('');
   const [invalid, setInvalid] = useState(false);
   const [undo, setUndo] = useState<{ id: string; until: number } | null>(null);
@@ -120,6 +124,10 @@ function PetDetail({
   const [reaction, setReaction] = useState<PetReaction | null>(null);
   const sleeping = pet.status === 'hibernating';
   const { weekStartDate, weeklyHours } = data.settings;
+  const openTasks = getOpenTasks(data.tasks, pet.id);
+  const doneTasks = getDoneThisWeek(data.tasks, pet.id, weekStartDate);
+  const editingCare = careEntry !== null;
+  const custom = editingCare && careEntry.minutes === null;
   const logs = getLogsThisWeek(data.careLogs, weekStartDate)
     .filter((log) => log.petId === pet.id)
     .sort((a, b) => b.timestamp.localeCompare(a.timestamp));
@@ -132,6 +140,12 @@ function PetDetail({
     const timer = setTimeout(() => setUndo(null), Math.max(0, undo.until - Date.now()));
     return () => clearTimeout(timer);
   }, [undo]);
+
+  useEffect(() => {
+    if (reaction?.kind !== 'task') return undefined;
+    const timer = setTimeout(() => setReaction(null), 2400);
+    return () => clearTimeout(timer);
+  }, [reaction]);
 
   function showError(message: string) {
     setError(message);
@@ -155,15 +169,17 @@ function PetDetail({
     }
   }
 
-  function feed(minutes: number) {
+  function feed(minutes: number, taskId?: string) {
     if (sleeping || locked.current) return;
     Keyboard.dismiss();
     const timestamp = new Date().toISOString();
-    const log = {
+    const task = openTasks.find((entry) => entry.id === taskId);
+    const log: CareLog = {
       id: `care-${timestamp}-${data.careLogs.length}`,
       petId: pet.id,
       minutes,
       timestamp,
+      ...(task ? { taskId: task.id, taskTitle: task.title } : {}),
     };
     void update(
       { ...data, careLogs: [...data.careLogs, log] },
@@ -172,20 +188,51 @@ function PetDetail({
         setNewLogId(log.id);
         setUndo({ id: log.id, until: Date.now() + UNDO_MS });
         setReaction({ kind: 'feed' });
-        setCustom(false);
+        setCareEntry(null);
         list.current?.scrollToOffset({ offset: 0, animated: !reducedMotion });
       },
     );
   }
 
-  function submitCustom() {
-    const minutes = Number(draft);
-    if (!/^\d+$/.test(draft.trim()) || !Number.isSafeInteger(minutes) || minutes < 1) {
+  function submitCare() {
+    if (!careEntry) return;
+    const minutes = careEntry.minutes ?? Number(draft);
+    if (custom && (!/^\d+$/.test(draft.trim()) || !Number.isSafeInteger(minutes) || minutes < 1)) {
       setInvalid(true);
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
       return;
     }
-    feed(minutes);
+    feed(minutes, careEntry.taskId);
+  }
+
+  function saveTask(title: string, onSaved: () => void) {
+    if (sleeping || editingCare || locked.current || openTasks.length >= MAX_OPEN_TASKS) return;
+    const createdAt = new Date().toISOString();
+    const tasks = addTask(data.tasks, pet, { id: `task-${pet.id}-${createdAt}`, title, createdAt });
+    if (tasks === data.tasks) return;
+    void update({ ...data, tasks }, 'Couldn’t add that task. Try again.', () => {
+      Keyboard.dismiss();
+      onSaved();
+    });
+  }
+
+  function tickTask(id: string) {
+    if (editingCare || locked.current) return;
+    const tasks = completeTask(data.tasks, pet, id, new Date().toISOString());
+    if (tasks === data.tasks) return;
+    void update({ ...data, tasks }, 'Couldn’t finish that task. Try again.', () => {
+      list.current?.scrollToOffset({ offset: 0, animated: false });
+      setReaction({ kind: 'task' });
+    });
+  }
+
+  function removeTask(id: string) {
+    if (sleeping || editingCare || locked.current) return;
+    void update(
+      { ...data, tasks: data.tasks.filter((task) => task.id !== id) },
+      'Couldn’t remove that task. Try again.',
+      () => {},
+    );
   }
 
   function removeLog(id: string) {
@@ -232,7 +279,16 @@ function PetDetail({
     setError('');
     setDraft('');
     setInvalid(false);
-    setCustom(true);
+    setCareEntry({ minutes: null });
+  }
+
+  function logPreset(minutes: number) {
+    if (openTasks.length === 0) {
+      feed(minutes);
+    } else {
+      setError('');
+      setCareEntry({ minutes });
+    }
   }
 
   return (
@@ -251,21 +307,42 @@ function PetDetail({
           contentContainerStyle={{ paddingBottom: 20 }}
           ItemSeparatorComponent={() => <View className="h-1.5" />}
           ListHeaderComponent={
-            <PetCareHeader
-              pet={pet}
-              mood={mood}
-              care={care}
-              share={share}
-              reaction={reaction}
-              busy={busy || custom}
-              onFeed={feed}
-              onCustom={openCustom}
-            />
+            <View className="gap-5 pb-2">
+              <PetCareHeader
+                pet={pet}
+                mood={mood}
+                care={care}
+                share={share}
+                reaction={reaction}
+                busy={busy || editingCare}
+                onFeed={logPreset}
+                onCustom={openCustom}
+              />
+              <PetTasks
+                name={pet.name}
+                open={openTasks}
+                done={doneTasks}
+                sleeping={sleeping}
+                busy={busy || editingCare}
+                onAdd={saveTask}
+                onComplete={tickTask}
+                onDelete={removeTask}
+              />
+              <Typography.Heading type="h2" className="text-xl font-extrabold tracking-[-0.35px]">
+                This week’s log
+              </Typography.Heading>
+            </View>
           }
           renderItem={({ item }) => (
             <CareLogRow
               log={item}
-              busy={busy || custom}
+              taskTitle={
+                item.taskTitle ??
+                (item.taskId
+                  ? data.tasks.find((task) => task.id === item.taskId)?.title
+                  : undefined)
+              }
+              busy={busy || editingCare}
               isNew={item.id === newLogId}
               onDelete={() => removeLog(item.id)}
             />
@@ -277,7 +354,12 @@ function PetDetail({
                 {sleeping ? 'No care logged before this nap.' : 'No care logged this week yet.'}
               </Typography>
               {!sleeping && (
-                <Button size="sm" variant="ghost" isDisabled={busy || custom} onPress={openCustom}>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  isDisabled={busy || editingCare}
+                  onPress={openCustom}
+                >
                   <Button.Label>Log care</Button.Label>
                 </Button>
               )}
@@ -296,7 +378,7 @@ function PetDetail({
                   size="lg"
                   variant="outline"
                   className="border-pen-line"
-                  isDisabled={busy || custom}
+                  isDisabled={busy || editingCare}
                   onPress={() => {
                     setError('');
                     setConfirmNap(true);
@@ -309,44 +391,90 @@ function PetDetail({
             </View>
           }
         />
-        {(custom || undo || (busy && !confirmNap) || (!!error && !confirmNap)) && (
+        {(editingCare || undo || (busy && !confirmNap) || (!!error && !confirmNap)) && (
           <View className="border-pen-line gap-2 border-t pt-2 pb-2">
             {!!error && !confirmNap && (
               <Typography className="text-danger text-sm" accessibilityRole="alert">
                 {error}
               </Typography>
             )}
-            {custom ? (
+            {careEntry ? (
               <>
-                <TextField isInvalid={invalid} isDisabled={busy}>
-                  <Label>Minutes of care</Label>
-                  <Input
-                    testID="custom-care-minutes"
-                    className="border-pen-line bg-pen-paper rounded-[16px] border"
-                    autoFocus
-                    value={draft}
-                    onChangeText={(text) => {
-                      setDraft(text);
-                      setInvalid(false);
-                    }}
-                    keyboardType="number-pad"
-                    maxLength={7}
-                  />
-                  {invalid && <FieldError>Enter a whole number of minutes above zero.</FieldError>}
-                </TextField>
-                <View className="flex-row justify-end gap-2">
+                {custom ? (
+                  <TextField isInvalid={invalid} isDisabled={busy}>
+                    <Label>Minutes of care</Label>
+                    <Input
+                      testID="custom-care-minutes"
+                      className="border-pen-line bg-pen-paper rounded-[16px] border"
+                      autoFocus
+                      value={draft}
+                      onChangeText={(text) => {
+                        setDraft(text);
+                        setInvalid(false);
+                      }}
+                      keyboardType="number-pad"
+                      maxLength={7}
+                    />
+                    {invalid && (
+                      <FieldError>Enter a whole number of minutes above zero.</FieldError>
+                    )}
+                  </TextField>
+                ) : (
+                  <Typography className="text-sm font-semibold">
+                    {`${careEntry.minutes} minutes of care`}
+                  </Typography>
+                )}
+                {openTasks.length > 0 && (
+                  <View className="gap-1">
+                    <Typography className="text-muted text-sm font-medium">What on?</Typography>
+                    <ScrollView
+                      horizontal
+                      keyboardShouldPersistTaps="handled"
+                      contentContainerStyle={{ gap: 6, paddingVertical: 2 }}
+                    >
+                      {[{ id: undefined, title: 'None' }, ...openTasks].map(({ id, title }) => {
+                        const selected = careEntry.taskId === id;
+                        return (
+                          <Button
+                            key={id ?? 'none'}
+                            size="sm"
+                            variant={selected ? 'primary' : 'outline'}
+                            className="max-w-[225px] rounded-full"
+                            accessibilityLabel={title}
+                            accessibilityState={{ selected }}
+                            isDisabled={busy}
+                            onPress={() => {
+                              if (selected) return;
+                              setCareEntry({ ...careEntry, taskId: id });
+                              void Haptics.selectionAsync();
+                            }}
+                          >
+                            <Button.Label className="shrink" numberOfLines={1}>
+                              {title}
+                            </Button.Label>
+                          </Button>
+                        );
+                      })}
+                    </ScrollView>
+                  </View>
+                )}
+                <View className="flex-row flex-wrap justify-end gap-2">
                   <Button
                     variant="ghost"
                     isDisabled={busy}
                     onPress={() => {
                       Keyboard.dismiss();
                       setError('');
-                      setCustom(false);
+                      setCareEntry(null);
                     }}
                   >
                     <Button.Label>Cancel</Button.Label>
                   </Button>
-                  <Button testID="submit-custom-care" isDisabled={busy} onPress={submitCustom}>
+                  <Button
+                    testID={custom ? 'submit-custom-care' : 'submit-preset-care'}
+                    isDisabled={busy}
+                    onPress={submitCare}
+                  >
                     {busy && <Spinner size="sm" color={penPaint.cream} />}
                     <Button.Label>Log care</Button.Label>
                   </Button>

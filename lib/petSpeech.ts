@@ -37,5 +37,13 @@ export const pettingSpeech: Record<Animal, readonly [string, string, string]> = 
   owl: ['Hoo! Wise choice.', 'One step at a time.', 'Knowledge is power.'],
 };
 
+export const taskDoneSpeech: Record<Animal, string> = {
+  lion: 'Rawr! Nailed it, champ.',
+  fox: 'Yip! Nicely done.',
+  panda: 'Yay, we did it!',
+  sloth: 'Mmm… look at us go.',
+  owl: 'Hoo! A job well done.',
+};
+
 export const sleepingSpeech = 'Just resting my eyes.';
 export const wakingSpeech = 'Kept your spot warm.';

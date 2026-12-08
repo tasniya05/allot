@@ -116,6 +116,7 @@ export function ActivePetCard({
   share,
   mood,
   index,
+  nextTask,
   pettingLine,
   onOpen,
   onPet,
@@ -124,6 +125,7 @@ export function ActivePetCard({
   share: number;
   mood: Mood;
   index: number;
+  nextTask?: string;
   pettingLine?: string;
   onPet: () => void;
 }) {
@@ -182,6 +184,11 @@ export function ActivePetCard({
           <Typography className="text-muted text-[13px] leading-[18px]" numberOfLines={2}>
             {pet.lifeArea}
           </Typography>
+          {nextTask && (
+            <Typography className="text-muted text-xs leading-4" numberOfLines={2}>
+              {`Next: ${nextTask}`}
+            </Typography>
+          )}
           <View
             className="mt-2 gap-1.5"
             accessible

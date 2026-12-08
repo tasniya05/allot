@@ -7,11 +7,13 @@ import type { CareLog } from '@/lib/allotStore';
 
 export function CareLogRow({
   log,
+  taskTitle,
   busy,
   isNew,
   onDelete,
 }: {
   log: CareLog;
+  taskTitle?: string;
   busy: boolean;
   isNew: boolean;
   onDelete: () => void;
@@ -43,13 +45,16 @@ export function CareLogRow({
           testID={`care-log-${log.id}`}
           className="bg-pen-paper border-pen-line min-h-12 flex-row items-center justify-between gap-3 rounded-[15px] border px-4 py-2.5"
           accessible
-          accessibilityLabel={`${day}, ${log.minutes} ${log.minutes === 1 ? 'minute' : 'minutes'}`}
+          accessibilityLabel={`${day}${taskTitle ? `, ${taskTitle}` : ''}, ${log.minutes} ${log.minutes === 1 ? 'minute' : 'minutes'}`}
           accessibilityActions={[{ name: 'delete', label: 'Delete care log' }]}
           onAccessibilityAction={({ nativeEvent }) => {
             if (nativeEvent.actionName === 'delete' && !busy) onDelete();
           }}
         >
-          <Typography className="text-sm font-medium">{day}</Typography>
+          <View className="min-w-0 flex-1">
+            <Typography className="text-sm font-medium">{day}</Typography>
+            {taskTitle && <Typography className="text-muted text-xs">{taskTitle}</Typography>}
+          </View>
           <Typography className="text-muted text-sm font-semibold tabular-nums">
             {log.minutes} min
           </Typography>

@@ -1,6 +1,6 @@
 import * as Haptics from 'expo-haptics';
 import { PressableFeedback, Typography } from 'heroui-native';
-import { Cookie, Heart } from 'lucide-react-native';
+import { Cookie, Heart, Sparkles } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { Animated as NativeAnimated, Platform, View } from 'react-native';
 import Animated, {
@@ -23,7 +23,7 @@ import type { Mood } from '@/lib/care';
 import { penPaint } from '@/lib/penTheme';
 import { petSprites } from '@/lib/sprites';
 
-export type PetReaction = { kind: 'feed' | 'wake' };
+export type PetReaction = { kind: 'feed' | 'wake' | 'task' };
 
 type Petting = { id: string; name: string; onPet?: () => void };
 
@@ -100,7 +100,24 @@ export function PetSprite({
 
   useEffect(() => {
     if (!reaction) return;
-    if (reduced) {
+    if (reaction.kind === 'task') {
+      treatY.set(0);
+      treatOpacity.set(
+        withSequence(
+          withTiming(1, { duration: 100 }),
+          withDelay(200, withTiming(0, { duration: 160 })),
+        ),
+      );
+      if (!reduced) {
+        treatY.set(withTiming(-12, { duration: 460, easing: Easing.out(Easing.quad) }));
+        lift.set(
+          withSequence(
+            withTiming(-12, { duration: 145, easing: Easing.out(Easing.quad) }),
+            withTiming(0, { duration: 200, easing: Easing.inOut(Easing.quad) }),
+          ),
+        );
+      }
+    } else if (reduced) {
       opacity.set(0.75);
       opacity.set(withTiming(1, { duration: 180 }));
     } else if (reaction.kind === 'wake') {
@@ -217,6 +234,14 @@ export function PetSprite({
       {reaction?.kind === 'feed' && (
         <Animated.View pointerEvents="none" style={[{ position: 'absolute', top: 21 }, treat]}>
           <Cookie size={23} strokeWidth={1.8} color={penPaint.outline} fill={penPaint.lionLight} />
+        </Animated.View>
+      )}
+      {reaction?.kind === 'task' && (
+        <Animated.View
+          pointerEvents="none"
+          style={[{ position: 'absolute', top: 16, right: 12 }, treat]}
+        >
+          <Sparkles size={22} strokeWidth={1.8} color={penPaint.crown} fill={penPaint.lionLight} />
         </Animated.View>
       )}
       {petting && (

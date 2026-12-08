@@ -15,6 +15,7 @@ function makePen(): AllotData {
     settings: { weeklyHours: 15, weekStartDate },
     pets: [makePet('lion', { isLead: true, weight: 4 }), makePet('fox'), makePet('owl')],
     careLogs: [makeLog('owl', 45)],
+    tasks: [],
     weekRecords: [
       {
         weekStartDate: previousWeekStartDate,

@@ -8,7 +8,7 @@ import { PetSprite, type PetReaction } from '@/components/PetSprite';
 import type { Pet } from '@/lib/allotStore';
 import { formatMinutes, type Mood } from '@/lib/care';
 import { penPaint } from '@/lib/penTheme';
-import { petSpeech, sleepingSpeech, wakingSpeech } from '@/lib/petSpeech';
+import { petSpeech, sleepingSpeech, taskDoneSpeech, wakingSpeech } from '@/lib/petSpeech';
 import { usePettingSpeech } from '@/lib/usePettingSpeech';
 
 const portions = [
@@ -43,11 +43,13 @@ export function PetCareHeader({
   const { bubble, showPettingSpeech } = usePettingSpeech();
   const speech = sleeping
     ? sleepingSpeech
-    : bubble?.petId === pet.id
-      ? bubble.line
-      : reaction?.kind === 'wake'
-        ? wakingSpeech
-        : petSpeech[pet.animal][mood];
+    : reaction?.kind === 'task'
+      ? taskDoneSpeech[pet.animal]
+      : bubble?.petId === pet.id
+        ? bubble.line
+        : reaction?.kind === 'wake'
+          ? wakingSpeech
+          : petSpeech[pet.animal][mood];
   return (
     <View className="gap-6 pt-2 pb-2">
       <View
@@ -176,9 +178,6 @@ export function PetCareHeader({
           </View>
         </View>
       )}
-      <Typography.Heading type="h2" className="text-xl font-extrabold tracking-[-0.35px]">
-        This week’s log
-      </Typography.Heading>
     </View>
   );
 }
