@@ -8,7 +8,7 @@ import { PetSprite, type PetReaction } from '@/components/PetSprite';
 import type { Pet } from '@/lib/allotStore';
 import { formatMinutes, type Mood } from '@/lib/care';
 import { penPaint } from '@/lib/penTheme';
-import { petSpeech, pettingSpeech, sleepingSpeech, wakingSpeech } from '@/lib/petSpeech';
+import { petSpeech, sleepingSpeech, wakingSpeech } from '@/lib/petSpeech';
 import { usePettingSpeech } from '@/lib/usePettingSpeech';
 
 const portions = [
@@ -40,11 +40,11 @@ export function PetCareHeader({
   const palette = animalStyles[pet.animal];
   const badge = moodStyles[mood];
   const progress = share > 0 ? Math.min(care / share, 1) : 0;
-  const { speakingPetId, showPettingSpeech } = usePettingSpeech();
+  const { bubble, showPettingSpeech } = usePettingSpeech();
   const speech = sleeping
     ? sleepingSpeech
-    : speakingPetId === pet.id
-      ? pettingSpeech[pet.animal]
+    : bubble?.petId === pet.id
+      ? bubble.line
       : reaction?.kind === 'wake'
         ? wakingSpeech
         : petSpeech[pet.animal][mood];
@@ -59,7 +59,7 @@ export function PetCareHeader({
           sleeping={sleeping}
           size={164}
           reaction={reaction}
-          petting={{ id: pet.id, name: pet.name, onPet: () => showPettingSpeech(pet.id) }}
+          petting={{ id: pet.id, name: pet.name, onPet: () => showPettingSpeech(pet) }}
         />
         <View className="w-full flex-row items-center justify-center gap-2">
           <Typography.Heading className="shrink text-center text-[32px] leading-[38px] font-extrabold tracking-[-1px]">

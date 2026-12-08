@@ -8,7 +8,6 @@ import { Circle, Path, Svg } from '@/components/ui/primitives/Svg';
 import type { Animal, Pet } from '@/lib/allotStore';
 import { formatMinutes, type Mood } from '@/lib/care';
 import { penPaint } from '@/lib/penTheme';
-import { pettingSpeech } from '@/lib/petSpeech';
 
 export const moodStyles = {
   happy: { label: 'Happy', shell: 'bg-pen-happy', text: 'text-pen-happy-ink' },
@@ -117,7 +116,7 @@ export function ActivePetCard({
   share,
   mood,
   index,
-  speaking,
+  pettingLine,
   onOpen,
   onPet,
 }: PenCardActions & {
@@ -125,7 +124,7 @@ export function ActivePetCard({
   share: number;
   mood: Mood;
   index: number;
-  speaking: boolean;
+  pettingLine?: string;
   onPet: () => void;
 }) {
   const { width } = useWindowDimensions();
@@ -205,9 +204,9 @@ export function ActivePetCard({
         </View>
         <OpenPetCard pet={pet} onOpen={onOpen} />
       </Card>
-      {speaking && (
+      {pettingLine && (
         <View className="absolute bottom-full left-3 z-20 w-[156px]" pointerEvents="none">
-          <PetSpeechBubble above>{pettingSpeech[pet.animal]}</PetSpeechBubble>
+          <PetSpeechBubble above>{pettingLine}</PetSpeechBubble>
         </View>
       )}
     </View>

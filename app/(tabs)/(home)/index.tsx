@@ -72,7 +72,7 @@ export default function PenScreen() {
   const { state, retry, save, data, demo, setDemo, saveDisplayedPen, newPetId, setNewPetId } =
     usePenSession();
   const [helloId, setHelloId] = useState<string | null>(null);
-  const { speakingPetId, showPettingSpeech } = usePettingSpeech();
+  const { bubble, showPettingSpeech } = usePettingSpeech();
   const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
   const viewportHeight = useRef(0);
   const activeListBottom = useRef(0);
@@ -253,7 +253,7 @@ export default function PenScreen() {
                       key={pet.id}
                       arriving={newPetId === pet.id}
                       hello={helloId === pet.id}
-                      speaking={speakingPetId === pet.id}
+                      speaking={bubble?.petId === pet.id}
                     >
                       <ActivePetCard
                         pet={pet}
@@ -266,11 +266,11 @@ export default function PenScreen() {
                           state.date,
                         )}
                         index={index}
-                        speaking={speakingPetId === pet.id}
+                        pettingLine={bubble?.petId === pet.id ? bubble.line : undefined}
                         onOpen={() =>
                           router.push({ pathname: '/pet/[id]', params: { id: pet.id } })
                         }
-                        onPet={() => showPettingSpeech(pet.id)}
+                        onPet={() => showPettingSpeech(pet)}
                       />
                     </PetArrival>
                   ))}

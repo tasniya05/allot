@@ -29,12 +29,12 @@ export const petSpeech: Record<Animal, Record<Mood, string>> = {
   },
 };
 
-export const pettingSpeech: Record<Animal, string> = {
-  lion: "Heh. Don't tell anyone I liked that.",
-  sloth: 'Mmm... more...',
-  owl: 'Hoo. Thank you.',
-  fox: 'Okay, that was nice.',
-  panda: 'Again! Again!',
+export const pettingSpeech: Record<Animal, readonly [string, string, string]> = {
+  lion: ["Rawr! We've got this.", "Let's go, champ!", 'Proud of you.'],
+  fox: ['Yip! Good to see you.', 'Ready for a puzzle?', 'Clever move coming back.'],
+  panda: ["Yay, you're here!", 'Best. Day. Ever.', 'Snack break? 🎋'],
+  sloth: ['Slow and steady.', 'Take it easy today.', 'Hiii… 👋'],
+  owl: ['Hoo! Wise choice.', 'One step at a time.', 'Knowledge is power.'],
 };
 
 export const sleepingSpeech = 'Just resting my eyes.';
