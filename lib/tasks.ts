@@ -1,4 +1,7 @@
-import type { Pet } from './allotStore';
+import type { CareLog, Pet } from './allotStore';
+
+export const TASK_SIZE_MINUTES = { S: 30, M: 60, L: 120 } as const;
+export type TaskSize = keyof typeof TASK_SIZE_MINUTES;
 
 export interface Task {
   id: string;
@@ -7,9 +10,14 @@ export interface Task {
   done: boolean;
   createdAt: string;
   doneAt?: string;
+  size?: TaskSize;
 }
 
 export const MAX_OPEN_TASKS = 5;
+
+export function getTaskTime(taskId: string, careLogs: readonly CareLog[]): number {
+  return careLogs.reduce((total, log) => (log.taskId === taskId ? total + log.minutes : total), 0);
+}
 
 export function getOpenTasks(tasks: readonly Task[], petId: string): Task[] {
   return tasks.filter((task) => task.petId === petId && !task.done);
@@ -18,7 +26,7 @@ export function getOpenTasks(tasks: readonly Task[], petId: string): Task[] {
 export function addTask(
   tasks: Task[],
   pet: Pick<Pet, 'id' | 'status'>,
-  input: Pick<Task, 'id' | 'title' | 'createdAt'>,
+  input: Pick<Task, 'id' | 'title' | 'createdAt' | 'size'>,
 ): Task[] {
   const title = input.title.trim();
   if (pet.status !== 'active' || !title || getOpenTasks(tasks, pet.id).length >= MAX_OPEN_TASKS) {

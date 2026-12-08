@@ -1,7 +1,32 @@
 import { describe, expect, it } from 'vitest';
 
-import { addTask, completeTask, getDoneThisWeek, getOpenTasks, type Task } from '../tasks';
-import { makePet, weekStartDate } from './fixtures';
+import {
+  addTask,
+  completeTask,
+  getDoneThisWeek,
+  getOpenTasks,
+  getTaskTime,
+  type Task,
+} from '../tasks';
+import { makeLog, makePet, weekStartDate } from './fixtures';
+
+describe('getTaskTime', () => {
+  it('sums only logs linked to the task, including logs from earlier weeks', () => {
+    const logs = [
+      { ...makeLog('owl', 30, new Date(2025, 0, 31)), taskId: 'task-1' },
+      { ...makeLog('owl', 45), taskId: 'task-1' },
+      { ...makeLog('owl', 60), taskId: 'task-2' },
+      makeLog('owl', 120),
+    ];
+    expect(getTaskTime('task-1', logs)).toBe(75);
+    expect(getTaskTime('task-2', logs)).toBe(60);
+    expect(getTaskTime('never-logged', logs)).toBe(0);
+  });
+
+  it('returns zero for an empty log', () => {
+    expect(getTaskTime('task-1', [])).toBe(0);
+  });
+});
 
 const owl = makePet('owl');
 const fox = makePet('fox');
@@ -17,6 +42,12 @@ describe('pet tasks', () => {
     ]);
     expect(getOpenTasks(mixed, owl.id).map((task) => task.id)).toEqual(['1', '3']);
     expect(addTask(mixed, owl, input('4', '  '))).toBe(mixed);
+  });
+
+  it('keeps the optional size when adding and completing a task', () => {
+    const tasks = addTask([], owl, { ...input('1'), size: 'M' });
+    expect(tasks[0].size).toBe('M');
+    expect(completeTask(tasks, owl, '1', weekStartDate)[0].size).toBe('M');
   });
 
   it('allows five open tasks per pet and makes room when one is completed', () => {

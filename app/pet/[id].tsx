@@ -32,7 +32,14 @@ import {
 import { findPetAboveLead, getLogsThisWeek, getMood, getShares } from '@/lib/care';
 import { usePenSession } from '@/lib/penSession';
 import { penPaint } from '@/lib/penTheme';
-import { addTask, completeTask, getDoneThisWeek, getOpenTasks, MAX_OPEN_TASKS } from '@/lib/tasks';
+import {
+  addTask,
+  completeTask,
+  getDoneThisWeek,
+  getOpenTasks,
+  MAX_OPEN_TASKS,
+  type TaskSize,
+} from '@/lib/tasks';
 
 const UNDO_MS = 5000;
 const returnToPen = () => router.dismissTo('/');
@@ -205,10 +212,15 @@ function PetDetail({
     feed(minutes, careEntry.taskId);
   }
 
-  function saveTask(title: string, onSaved: () => void) {
+  function saveTask(title: string, size: TaskSize | undefined, onSaved: () => void) {
     if (sleeping || editingCare || locked.current || openTasks.length >= MAX_OPEN_TASKS) return;
     const createdAt = new Date().toISOString();
-    const tasks = addTask(data.tasks, pet, { id: `task-${pet.id}-${createdAt}`, title, createdAt });
+    const tasks = addTask(data.tasks, pet, {
+      id: `task-${pet.id}-${createdAt}`,
+      title,
+      createdAt,
+      ...(size ? { size } : {}),
+    });
     if (tasks === data.tasks) return;
     void update({ ...data, tasks }, 'Couldn’t add that task. Try again.', () => {
       Keyboard.dismiss();
@@ -322,6 +334,7 @@ function PetDetail({
                 name={pet.name}
                 open={openTasks}
                 done={doneTasks}
+                careLogs={data.careLogs}
                 sleeping={sleeping}
                 busy={busy || editingCare}
                 onAdd={saveTask}

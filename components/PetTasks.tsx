@@ -6,13 +6,45 @@ import { View } from 'react-native';
 import Swipeable from 'react-native-gesture-handler/ReanimatedSwipeable';
 import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
 
+import type { CareLog } from '@/lib/allotStore';
+import { formatMinutes } from '@/lib/care';
 import { penPaint } from '@/lib/penTheme';
-import { MAX_OPEN_TASKS, type Task } from '@/lib/tasks';
+import {
+  getTaskTime,
+  MAX_OPEN_TASKS,
+  TASK_SIZE_MINUTES,
+  type Task,
+  type TaskSize,
+} from '@/lib/tasks';
+
+const taskSizes = ['S', 'M', 'L'] as const;
+
+function TaskRowText({
+  task,
+  time,
+  tone,
+}: {
+  task: Task;
+  time: string;
+  tone: 'active' | 'done' | 'sleeping';
+}) {
+  const titleClass =
+    tone === 'active' ? 'font-medium' : tone === 'done' ? 'text-muted' : 'text-pen-sleep-ink';
+  const timeClass = tone === 'sleeping' ? 'text-pen-sleep-ink' : 'text-muted';
+
+  return (
+    <View className="flex-1 gap-0.5">
+      <Typography className={`text-sm ${titleClass}`}>{task.title}</Typography>
+      <Typography className={`text-xs ${timeClass}`}>{time}</Typography>
+    </View>
+  );
+}
 
 export function PetTasks({
   name,
   open,
   done,
+  careLogs,
   sleeping,
   busy,
   onAdd,
@@ -22,23 +54,35 @@ export function PetTasks({
   name: string;
   open: Task[];
   done: Task[];
+  careLogs: readonly CareLog[];
   sleeping: boolean;
   busy: boolean;
-  onAdd: (title: string, onSaved: () => void) => void;
+  onAdd: (title: string, size: TaskSize | undefined, onSaved: () => void) => void;
   onComplete: (id: string) => void;
   onDelete: (id: string) => void;
 }) {
   const [adding, setAdding] = useState(false);
   const [draft, setDraft] = useState('');
+  const [size, setSize] = useState<TaskSize>();
   const [expanded, setExpanded] = useState(false);
   const full = open.length >= MAX_OPEN_TASKS;
 
+  function taskTimeLabel(task: Task) {
+    const total = formatMinutes(getTaskTime(task.id, careLogs));
+    return task.size
+      ? `Estimated ${formatMinutes(TASK_SIZE_MINUTES[task.size])} · took ${total}`
+      : `${total} logged`;
+  }
+
+  function closeForm() {
+    setDraft('');
+    setSize(undefined);
+    setAdding(false);
+  }
+
   function submit() {
     if (sleeping || busy || full || !draft.trim()) return;
-    onAdd(draft, () => {
-      setDraft('');
-      setAdding(false);
-    });
+    onAdd(draft, size, closeForm);
   }
 
   return (
@@ -46,57 +90,60 @@ export function PetTasks({
       <Typography.Heading type="h2" className="text-xl font-extrabold tracking-[-0.35px]">
         Next up
       </Typography.Heading>
-      {open.map((task) => (
-        <Animated.View
-          key={task.id}
-          entering={FadeIn.duration(180)}
-          exiting={FadeOut.duration(150)}
-        >
-          {sleeping ? (
-            <View className="bg-pen-sleep min-h-12 flex-row items-center gap-2.5 rounded-[15px] px-3 py-2">
-              <Circle size={20} strokeWidth={1.8} color={penPaint.sleeping} />
-              <Typography className="text-pen-sleep-ink flex-1 text-sm">{task.title}</Typography>
-            </View>
-          ) : (
-            <Swipeable
-              containerStyle={{ borderRadius: 15 }}
-              enabled={!busy}
-              friction={2}
-              overshootRight={false}
-              renderRightActions={(_progress, _translation, swipe) => (
-                <View className="bg-pen-rose items-center justify-center px-2">
-                  <Button
-                    variant="ghost"
-                    isDisabled={busy}
-                    onPress={() => {
-                      swipe.close();
-                      onDelete(task.id);
-                    }}
-                  >
-                    <Button.Label className="text-pen-rose-ink">Delete</Button.Label>
-                  </Button>
-                </View>
-              )}
-            >
-              <PressableFeedback
-                className="bg-pen-paper border-pen-line min-h-12 flex-row items-center gap-2.5 rounded-[15px] border px-3 py-2"
-                accessibilityRole="checkbox"
-                accessibilityLabel={task.title}
-                accessibilityState={{ checked: false, disabled: busy }}
-                accessibilityActions={[{ name: 'delete', label: 'Delete task' }]}
-                onAccessibilityAction={({ nativeEvent }) => {
-                  if (nativeEvent.actionName === 'delete' && !busy) onDelete(task.id);
-                }}
-                isDisabled={busy}
-                onPress={() => onComplete(task.id)}
+      {open.map((task) => {
+        const time = taskTimeLabel(task);
+        return (
+          <Animated.View
+            key={task.id}
+            entering={FadeIn.duration(180)}
+            exiting={FadeOut.duration(150)}
+          >
+            {sleeping ? (
+              <View className="bg-pen-sleep min-h-12 flex-row items-center gap-2.5 rounded-[15px] px-3 py-2">
+                <Circle size={20} strokeWidth={1.8} color={penPaint.sleeping} />
+                <TaskRowText task={task} time={time} tone="sleeping" />
+              </View>
+            ) : (
+              <Swipeable
+                containerStyle={{ borderRadius: 15 }}
+                enabled={!busy}
+                friction={2}
+                overshootRight={false}
+                renderRightActions={(_progress, _translation, swipe) => (
+                  <View className="bg-pen-rose items-center justify-center px-2">
+                    <Button
+                      variant="ghost"
+                      isDisabled={busy}
+                      onPress={() => {
+                        swipe.close();
+                        onDelete(task.id);
+                      }}
+                    >
+                      <Button.Label className="text-pen-rose-ink">Delete</Button.Label>
+                    </Button>
+                  </View>
+                )}
               >
-                <Circle size={20} strokeWidth={1.8} color={penPaint.outline} />
-                <Typography className="flex-1 text-sm font-medium">{task.title}</Typography>
-              </PressableFeedback>
-            </Swipeable>
-          )}
-        </Animated.View>
-      ))}
+                <PressableFeedback
+                  className="bg-pen-paper border-pen-line min-h-12 flex-row items-center gap-2.5 rounded-[15px] border px-3 py-2"
+                  accessibilityRole="checkbox"
+                  accessibilityLabel={`${task.title}, ${time}`}
+                  accessibilityState={{ checked: false, disabled: busy }}
+                  accessibilityActions={[{ name: 'delete', label: 'Delete task' }]}
+                  onAccessibilityAction={({ nativeEvent }) => {
+                    if (nativeEvent.actionName === 'delete' && !busy) onDelete(task.id);
+                  }}
+                  isDisabled={busy}
+                  onPress={() => onComplete(task.id)}
+                >
+                  <Circle size={20} strokeWidth={1.8} color={penPaint.outline} />
+                  <TaskRowText task={task} time={time} tone="active" />
+                </PressableFeedback>
+              </Swipeable>
+            )}
+          </Animated.View>
+        );
+      })}
       {open.length === 0 && (
         <View className="flex-row items-center gap-2.5 px-3 py-1">
           <ListTodo size={18} strokeWidth={1.8} color={penPaint.sleeping} />
@@ -125,16 +172,32 @@ export function PetTasks({
               returnKeyType="done"
               onSubmitEditing={submit}
             />
+            <Typography className="text-muted text-xs">Size (optional)</Typography>
+            <View className="flex-row flex-wrap gap-2">
+              {taskSizes.map((option) => {
+                const duration = formatMinutes(TASK_SIZE_MINUTES[option]);
+                return (
+                  <Button
+                    key={option}
+                    size="sm"
+                    variant={size === option ? 'primary' : 'secondary'}
+                    accessibilityLabel={`Size ${option}, ${duration}`}
+                    accessibilityState={{ selected: size === option }}
+                    isDisabled={busy}
+                    onPress={() => {
+                      setSize(size === option ? undefined : option);
+                      void Haptics.selectionAsync();
+                    }}
+                  >
+                    <Button.Label numberOfLines={1}>
+                      {option} · {duration}
+                    </Button.Label>
+                  </Button>
+                );
+              })}
+            </View>
             <View className="flex-row justify-end gap-2">
-              <Button
-                size="sm"
-                variant="ghost"
-                isDisabled={busy}
-                onPress={() => {
-                  setAdding(false);
-                  setDraft('');
-                }}
-              >
+              <Button size="sm" variant="ghost" isDisabled={busy} onPress={closeForm}>
                 <Button.Label>Cancel</Button.Label>
               </Button>
               <Button size="sm" isDisabled={busy || !draft.trim()} onPress={submit}>
@@ -182,11 +245,11 @@ export function PetTasks({
                 className="flex-row items-center gap-2.5 px-3 py-1.5"
               >
                 <Check size={18} strokeWidth={1.8} color={penPaint.sleeping} />
-                <Typography
-                  className={`flex-1 text-sm ${sleeping ? 'text-pen-sleep-ink' : 'text-muted'}`}
-                >
-                  {task.title}
-                </Typography>
+                <TaskRowText
+                  task={task}
+                  time={taskTimeLabel(task)}
+                  tone={sleeping ? 'sleeping' : 'done'}
+                />
               </Animated.View>
             ))}
         </View>
