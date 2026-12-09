@@ -7,7 +7,8 @@ import { useReducedMotion } from 'react-native-reanimated';
 import { type AllotData, type Pet } from '@/lib/allotStore';
 import { getShares, withNewPet } from '@/lib/care';
 import { animateShare } from '@/lib/shareMotion';
-import { penPaint } from '@/lib/penTheme';
+import { useThemePack } from '@/lib/themes/useThemePack';
+import { usePenPaint } from '@/lib/penTheme';
 
 function formatShare(minutes: number) {
   const rounded = Math.round(minutes);
@@ -15,6 +16,8 @@ function formatShare(minutes: number) {
 }
 
 export function PetSharePreview({ data, draft }: { data: AllotData; draft: Pet }) {
+  const { copy } = useThemePack();
+  const penPaint = usePenPaint();
   const reducedMotion = useReducedMotion();
   const hasName = Boolean(draft.name);
   const [progress, setProgress] = useState(1);
@@ -29,7 +32,7 @@ export function PetSharePreview({ data, draft }: { data: AllotData; draft: Pet }
     .sort((a, b) => Number(b.isLead) - Number(a.isLead));
   const before = getShares(data.pets, data.settings.weeklyHours);
   const after = getShares(withNewPet(data.pets, draft), data.settings.weeklyHours);
-  const name = draft.name || 'New pet';
+  const name = draft.name || `New ${copy.companion}`;
   const shownProgress = reducedMotion || !hasName ? 1 : progress;
 
   return (
@@ -41,13 +44,13 @@ export function PetSharePreview({ data, draft }: { data: AllotData; draft: Pet }
         {active.length
           ? hasName
             ? `Adding ${name} changes everyone’s share:`
-            : 'Adding a pet changes everyone’s share:'
+            : `Adding ${copy.companion === 'area' ? 'an' : 'a'} ${copy.companion} changes everyone’s share:`
           : 'Weekly share'}
       </Typography.Heading>
       {active.map((pet) => {
         const from = before[pet.id];
         const to = after[pet.id];
-        const label = pet.isLead ? `${pet.name} (lead)` : pet.name;
+        const label = pet.isLead ? `${pet.name} (${copy.lead.toLowerCase()})` : pet.name;
         return (
           <View
             key={pet.id}

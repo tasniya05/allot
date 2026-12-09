@@ -1,6 +1,11 @@
 import type { CareLog, Pet, WeekRecord } from './allotStore';
 
-export function getWeekSummary(record: WeekRecord, pets: readonly Pet[], logs: readonly CareLog[]) {
+export function getWeekSummary(
+  record: WeekRecord,
+  pets: readonly Pet[],
+  logs: readonly CareLog[],
+  labels = { companion: 'pet', lead: 'lead' },
+) {
   const actualByPet = new Map<string, number>();
   let actual = 0;
   for (const log of getLogsThisWeek(logs, record.weekStartDate, record.weekEndDate)) {
@@ -22,7 +27,7 @@ export function getWeekSummary(record: WeekRecord, pets: readonly Pet[], logs: r
     active.length &&
     active.every(({ planned, given }) => Math.abs(given - planned) <= planned * 0.15)
   ) {
-    return { entries, message: 'Spot on: every pet got close to its share.' };
+    return { entries, message: `Spot on: every ${labels.companion} got close to its share.` };
   }
   const most = entries.find(
     (entry) =>
@@ -33,7 +38,7 @@ export function getWeekSummary(record: WeekRecord, pets: readonly Pet[], logs: r
     entries,
     message:
       most && lead && most.pet.id !== lead.id
-        ? `${totals} ${most.pet.name} got the most care, even though ${lead.name} was the lead.`
+        ? `${totals} ${most.pet.name} got the most care, even though ${lead.name} was the ${labels.lead}.`
         : totals,
   };
 }

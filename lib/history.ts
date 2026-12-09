@@ -6,6 +6,7 @@ export interface HistoryPet {
   petId: string;
   name: string;
   animal?: Animal;
+  icon?: PetIdentity['icon'];
   lifeArea?: string;
   plannedMinutes: number;
   actualMinutes: number;
@@ -27,7 +28,10 @@ export function recordHistoryNames(
   previousRecords: readonly WeekRecord[],
 ): AllotData {
   const details = new Map<string, PetIdentity>(
-    data.pets.map(({ id, name, animal, lifeArea }) => [id, { name, animal, lifeArea }]),
+    data.pets.map(({ id, name, animal, lifeArea, icon }) => [
+      id,
+      { name, animal, lifeArea, ...(icon ? { icon } : {}) },
+    ]),
   );
   const previousByWeek = new Map(previousRecords.map((record) => [record.weekStartDate, record]));
   const weekRecords = data.weekRecords.map((record) => {
@@ -104,6 +108,7 @@ export function getWeekHistory(data: AllotData): HistoryWeek[] {
           knownNames.get(petId) ??
           'Old pet',
         animal: details?.animal,
+        ...(livePet?.icon || details?.icon ? { icon: livePet?.icon ?? details?.icon } : {}),
         lifeArea: details?.lifeArea,
         plannedMinutes,
         actualMinutes: totals.get(petId) ?? 0,

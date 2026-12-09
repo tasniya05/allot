@@ -39,7 +39,13 @@ function task(id: string, options: Partial<Task> = {}): Task {
 
 function pen(overrides: Partial<AllotData> = {}): AllotData {
   return {
-    settings: { weeklyHours: 15, checkInDay: 'Sunday', weekStartDate: current },
+    settings: {
+      appearance: 'system',
+      companionTheme: 'pets',
+      weeklyHours: 15,
+      checkInDay: 'Sunday',
+      weekStartDate: current,
+    },
     setupComplete: true,
     pets: [makePet('pip', { name: 'Pip' }), makePet('sol', { name: 'Sol' })],
     careLogs: [

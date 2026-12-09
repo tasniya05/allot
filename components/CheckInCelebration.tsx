@@ -1,5 +1,7 @@
 import { Button, Typography } from 'heroui-native';
-import { Crown, Sparkles } from 'lucide-react-native';
+import { Sparkles } from 'lucide-react-native';
+import { CompanionLeadIcon } from './CompanionMarks';
+import { useThemePack } from '@/lib/themes/useThemePack';
 import { useEffect } from 'react';
 import { View } from 'react-native';
 import Animated, {
@@ -14,13 +16,15 @@ import Animated, {
 
 import { PetSprite } from '@/components/PetSprite';
 import type { Pet } from '@/lib/allotStore';
-import { penPaint } from '@/lib/penTheme';
+import { usePenPaint } from '@/lib/penTheme';
 
 export function CheckInCelebration({ pets, onDone }: { pets: Pet[]; onDone: () => void }) {
+  const penPaint = usePenPaint();
+  const { hasSpeech } = useThemePack();
   const lead = pets.find((pet) => pet.isLead);
   const awake = pets.filter((pet) => pet.status === 'active');
   const reduced = useReducedMotion();
-  const lift = useSharedValue(reduced || !lead ? 0 : -23);
+  const lift = useSharedValue(reduced || !lead || !hasSpeech ? 0 : -23);
   const opacity = useSharedValue(reduced || lead ? 0 : 1);
   const sparkle = useSharedValue(0);
   const artStyle = useAnimatedStyle(() => ({
@@ -30,7 +34,7 @@ export function CheckInCelebration({ pets, onDone }: { pets: Pet[]; onDone: () =
   const sparkleStyle = useAnimatedStyle(() => ({ opacity: sparkle.get() }));
 
   useEffect(() => {
-    if (reduced) {
+    if (reduced || !hasSpeech) {
       opacity.set(withTiming(1, { duration: 180 }));
     } else if (lead) {
       opacity.set(withTiming(1, { duration: 150 }));
@@ -49,7 +53,7 @@ export function CheckInCelebration({ pets, onDone }: { pets: Pet[]; onDone: () =
         ),
       );
     }
-  }, [lead, lift, opacity, reduced, sparkle]);
+  }, [hasSpeech, lead, lift, opacity, reduced, sparkle]);
 
   return (
     <View className="flex-1 justify-center gap-6">
@@ -60,17 +64,19 @@ export function CheckInCelebration({ pets, onDone }: { pets: Pet[]; onDone: () =
         {lead ? (
           <View className="items-center">
             <Animated.View style={artStyle}>
-              <Crown size={32} strokeWidth={1.8} color={penPaint.crown} />
+              <CompanionLeadIcon size={32} strokeWidth={1.8} color={penPaint.crown} />
             </Animated.View>
             <Animated.View className="absolute top-3 left-3" style={sparkleStyle}>
               <Sparkles size={24} strokeWidth={1.8} color={penPaint.crown} />
             </Animated.View>
-            <PetSprite animal={lead.animal} size={106} />
+            <PetSprite animal={lead.animal} identity={lead} size={106} />
           </View>
         ) : (
           <Animated.View className="flex-row flex-wrap justify-center" style={artStyle}>
             {awake.length ? (
-              awake.map((pet) => <PetSprite key={pet.id} animal={pet.animal} size={45} />)
+              awake.map((pet) => (
+                <PetSprite key={pet.id} animal={pet.animal} identity={pet} size={45} />
+              ))
             ) : (
               <Sparkles size={32} strokeWidth={1.8} color={penPaint.crown} />
             )}
@@ -85,7 +91,7 @@ export function CheckInCelebration({ pets, onDone }: { pets: Pet[]; onDone: () =
         Plan set. Have a good week.
       </Typography.Heading>
       <Button size="lg" onPress={onDone} testID="check-in-done">
-        <Button.Label>Back to the pen</Button.Label>
+        <Button.Label>Back to Home</Button.Label>
       </Button>
     </View>
   );

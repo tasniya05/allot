@@ -1,6 +1,6 @@
 import * as Haptics from 'expo-haptics';
 import { Button, Spinner, Typography } from 'heroui-native';
-import { ArrowRight, PawPrint } from 'lucide-react-native';
+import { ArrowRight } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { BackHandler, Keyboard, Platform, View, useWindowDimensions } from 'react-native';
 import { KeyboardAwareScrollView, KeyboardStickyView } from 'react-native-keyboard-controller';
@@ -19,22 +19,30 @@ import {
   type Pet,
 } from '@/lib/allotStore';
 import { DEFAULT_PAW_WEIGHT } from '@/lib/care';
-import { penPaint } from '@/lib/penTheme';
+import { usePenPaint } from '@/lib/penTheme';
+import { usePenSession } from '@/lib/penSession';
+import { useThemePack } from '@/lib/themes/useThemePack';
+import type { CompanionIcon } from '@/lib/themes/minimal';
+import { ThemeChoices } from './ThemeChoices';
+import { CompanionWeightIcon } from './CompanionMarks';
 
 const titleClass = 'text-[32px] leading-[36px] font-extrabold tracking-[-1.2px]';
 type Stage = 'welcome' | 'hours' | 'pet' | 'review';
 
 function Welcome() {
+  const penPaint = usePenPaint();
+  const { setupTheme, setSetupTheme } = usePenSession();
+  const { copy } = useThemePack();
   const { width } = useWindowDimensions();
   const compact = width < 365;
   return (
-    <View className="flex-1 justify-center gap-8 py-6">
+    <View className="flex-1 justify-center gap-5 py-3">
       <View className="items-center gap-1.5">
         <View
           className="bg-pen-rose-wash mb-2 size-11 items-center justify-center rounded-[16px]"
           accessible={false}
         >
-          <PawPrint size={23} strokeWidth={1.8} color={penPaint.doodle} />
+          <CompanionWeightIcon size={23} strokeWidth={1.8} color={penPaint.doodle} />
         </View>
         <Typography.Heading className="text-[62px] leading-[65px] font-extrabold tracking-[-3.5px]">
           Allot
@@ -44,7 +52,7 @@ function Welcome() {
         </Typography>
       </View>
       <View
-        className="bg-pen-rose relative h-[188px] flex-row items-end justify-center overflow-hidden rounded-[32px] pb-4"
+        className={`bg-pen-rose relative flex-row items-end justify-center overflow-hidden rounded-[32px] pb-3 ${compact ? 'h-[156px]' : 'h-[188px]'}`}
         accessible={false}
         importantForAccessibility="no-hide-descendants"
       >
@@ -60,13 +68,22 @@ function Welcome() {
         </View>
       </View>
       <Typography className="text-muted mx-auto max-w-[310px] text-center text-base leading-6">
-        Your care is limited. Each part of your life is a pet. Every new pet shares the same care.
+        Each {copy.companion} represents a life area. They share one weekly care budget.
       </Typography>
+      <View className="gap-2">
+        <Typography.Heading type="h2" className="text-base font-bold">
+          Theme
+        </Typography.Heading>
+        <ThemeChoices value={setupTheme} onChange={setSetupTheme} />
+      </View>
     </View>
   );
 }
 
 export function AllotSetup({ onComplete }: { onComplete: (data: AllotData) => Promise<void> }) {
+  const penPaint = usePenPaint();
+  const { id: theme, copy } = useThemePack();
+  const [icon, setIcon] = useState<CompanionIcon>();
   const { bottom: bottomInset } = useSafeAreaInsets();
   const [footerHeight, setFooterHeight] = useState(0);
   const [stage, setStage] = useState<Stage>('welcome');
@@ -107,6 +124,7 @@ export function AllotSetup({ onComplete }: { onComplete: (data: AllotData) => Pr
         id: `pet-${createdAt}-${pets.length}`,
         name: petName,
         animal,
+        icon,
         lifeArea: area,
         status: 'active',
         isLead: false,
@@ -116,6 +134,7 @@ export function AllotSetup({ onComplete }: { onComplete: (data: AllotData) => Pr
     ]);
     setName('');
     setAnimal('lion');
+    setIcon(undefined);
     setLifeArea('');
     setShowErrors(false);
     setFailed(false);
@@ -128,7 +147,7 @@ export function AllotSetup({ onComplete }: { onComplete: (data: AllotData) => Pr
     setSaving(true);
     setFailed(false);
     try {
-      await onComplete(createSetupData(hours, pets, new Date()));
+      await onComplete(createSetupData(hours, pets, new Date(), theme));
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     } catch {
       setFailed(true);
@@ -176,10 +195,12 @@ export function AllotSetup({ onComplete }: { onComplete: (data: AllotData) => Pr
         {stage === 'pet' && (
           <View className="gap-5 pt-5 pb-3">
             <Typography.Heading className={titleClass}>
-              {pets.length ? 'Add another pet' : 'Meet your first pet'}
+              {pets.length ? `Add another ${copy.companion}` : `Add your first ${copy.companion}`}
             </Typography.Heading>
             <PetFormFields
               name={name}
+              icon={icon}
+              onIconChange={setIcon}
               animal={animal}
               lifeArea={lifeArea}
               onNameChange={setName}
@@ -191,7 +212,7 @@ export function AllotSetup({ onComplete }: { onComplete: (data: AllotData) => Pr
         )}
         {stage === 'review' && (
           <View className="gap-4 pt-5 pb-3">
-            <Typography.Heading className={titleClass}>Your pen</Typography.Heading>
+            <Typography.Heading className={titleClass}>{copy.homeTitle}</Typography.Heading>
             <View className="gap-2">
               {pets.map((pet, index) => (
                 <Animated.View
@@ -199,7 +220,7 @@ export function AllotSetup({ onComplete }: { onComplete: (data: AllotData) => Pr
                   entering={index === pets.length - 1 ? FadeIn.duration(180) : undefined}
                   className="border-pen-line bg-pen-paper flex-row items-center gap-3 rounded-[19px] border px-3 py-1.5"
                 >
-                  <PetSprite animal={pet.animal} size={51} />
+                  <PetSprite animal={pet.animal} identity={pet} size={51} />
                   <View className="min-w-0 flex-1">
                     <Typography className="text-base font-bold">{pet.name}</Typography>
                     <Typography className="text-muted text-sm">{pet.lifeArea}</Typography>
@@ -208,7 +229,7 @@ export function AllotSetup({ onComplete }: { onComplete: (data: AllotData) => Pr
               ))}
             </View>
             <Typography className="text-muted text-sm">
-              {pets.length} of {MAX_ACTIVE_PETS} pets
+              {pets.length} of {MAX_ACTIVE_PETS} {copy.companions}
             </Typography>
           </View>
         )}
@@ -226,7 +247,7 @@ export function AllotSetup({ onComplete }: { onComplete: (data: AllotData) => Pr
           {stage === 'welcome' && (
             <Button size="lg" onPress={() => setStage('hours')}>
               <Button.Label>Get started</Button.Label>
-              <ArrowRight size={18} strokeWidth={1.8} color={penPaint.cream} />
+              <ArrowRight size={18} strokeWidth={1.8} color={penPaint.onAccent} />
             </Button>
           )}
           {stage === 'hours' && (
@@ -242,7 +263,7 @@ export function AllotSetup({ onComplete }: { onComplete: (data: AllotData) => Pr
           {stage === 'pet' && (
             <>
               <Button size="lg" onPress={addPet}>
-                <Button.Label>Add pet</Button.Label>
+                <Button.Label>Add {copy.companion}</Button.Label>
               </Button>
               <Button
                 variant="ghost"
@@ -251,7 +272,7 @@ export function AllotSetup({ onComplete }: { onComplete: (data: AllotData) => Pr
                   setStage(pets.length ? 'review' : 'hours');
                 }}
               >
-                <Button.Label>{pets.length ? 'Back to your pen' : 'Back'}</Button.Label>
+                <Button.Label>Back</Button.Label>
               </Button>
             </>
           )}

@@ -23,9 +23,16 @@ import {
 
 export { MAX_ACTIVE_PETS } from './weekPlan';
 
+import type { AppearancePreference, CompanionTheme } from './themes/types';
+import type { CompanionIcon } from './themes/minimal';
+
+export const defaultThemeSettings = { appearance: 'system', companionTheme: 'pets' } as const;
+
 export type Animal = 'lion' | 'fox' | 'panda' | 'sloth' | 'owl';
 
 export interface Settings {
+  appearance: AppearancePreference;
+  companionTheme: CompanionTheme;
   weeklyHours: number;
   weekStartDate: string;
   weekEndDate?: string;
@@ -38,6 +45,7 @@ export interface Pet {
   id: string;
   name: string;
   animal: Animal;
+  icon?: CompanionIcon;
   lifeArea: string;
   status: 'active' | 'hibernating';
   isLead: boolean;
@@ -55,7 +63,7 @@ export interface CareLog {
   petName?: string;
 }
 
-export type PetIdentity = Pick<Pet, 'name' | 'animal' | 'lifeArea'>;
+export type PetIdentity = Pick<Pet, 'name' | 'animal' | 'lifeArea' | 'icon'>;
 
 export interface WeekRecord {
   weekStartDate: string;
@@ -83,8 +91,15 @@ export const MIN_WEEKLY_HOURS = 1;
 export const MAX_WEEKLY_HOURS = 60;
 export const DEFAULT_WEEKLY_HOURS = 10;
 
-export function createSetupData(weeklyHours: number, pets: Pet[], now: Date): AllotData {
+export function createSetupData(
+  weeklyHours: number,
+  pets: Pet[],
+  now: Date,
+  companionTheme: CompanionTheme = 'pets',
+): AllotData {
   const settings = {
+    ...defaultThemeSettings,
+    companionTheme,
     weeklyHours,
     checkInDay: DEFAULT_CHECK_IN_DAY,
     weekStartDate: getWeekStart(now, DEFAULT_CHECK_IN_DAY).toISOString(),
@@ -102,6 +117,7 @@ export function createSetupData(weeklyHours: number, pets: Pet[], now: Date): Al
 export function createDemoData(now: Date): AllotData {
   const monday = getWeekStart(now, DEFAULT_CHECK_IN_DAY);
   const settings = {
+    ...defaultThemeSettings,
     weeklyHours: 15,
     checkInDay: DEFAULT_CHECK_IN_DAY,
     weekStartDate: monday.toISOString(),
@@ -210,7 +226,8 @@ export async function loadAllot(now: Date): Promise<AllotData | null> {
 
   type StoredPet = Omit<Pet, 'weight'> & Partial<Pick<Pet, 'weight'>>;
   const data: Omit<AllotData, 'settings' | 'setupComplete' | 'pets' | 'weekRecords' | 'tasks'> & {
-    settings: Omit<Settings, 'checkInDay'> & Partial<Pick<Settings, 'checkInDay'>>;
+    settings: Omit<Settings, 'checkInDay' | 'appearance' | 'companionTheme'> &
+      Partial<Pick<Settings, 'checkInDay' | 'appearance' | 'companionTheme'>>;
     tasks?: Task[];
     setupComplete?: true;
     pets: StoredPet[];
@@ -219,6 +236,8 @@ export async function loadAllot(now: Date): Promise<AllotData | null> {
   const savedSettings = {
     ...data.settings,
     checkInDay: data.settings.checkInDay ?? DEFAULT_CHECK_IN_DAY,
+    appearance: data.settings.appearance ?? defaultThemeSettings.appearance,
+    companionTheme: data.settings.companionTheme ?? defaultThemeSettings.companionTheme,
   };
   const settings = getCurrentWeekSettings(savedSettings, now);
   const { weekStartDate } = settings;
@@ -234,6 +253,8 @@ export async function loadAllot(now: Date): Promise<AllotData | null> {
     !data.setupComplete ||
     data.tasks == null ||
     data.settings.checkInDay !== settings.checkInDay ||
+    data.settings.appearance !== settings.appearance ||
+    data.settings.companionTheme !== settings.companionTheme ||
     data.settings.weekStartDate !== weekStartDate ||
     data.settings.weekEndDate !== settings.weekEndDate ||
     !getWeekRecord(updated.weekRecords, weekStartDate) ||

@@ -5,7 +5,7 @@ import { Keyboard, ScrollView, useWindowDimensions, View } from 'react-native';
 
 import { Sheet } from '@/components/ui/Sheet';
 import { formatMinutes } from '@/lib/care';
-import { penPaint } from '@/lib/penTheme';
+import { usePenPaint } from '@/lib/penTheme';
 import { getTaskEstimate, parseTaskMinutes, type Task } from '@/lib/tasks';
 
 const quickMinutes = [15, 30, 60, 120] as const;
@@ -31,6 +31,7 @@ export function TaskFinishSheet({
 }
 
 function FinishForm({ task, logged, busy, error, onFinish }: FinishFormProps) {
+  const penPaint = usePenPaint();
   const { height, width } = useWindowDimensions();
   const narrowInset = width < 360 ? 'px-3' : undefined;
   const [draft, setDraft] = useState(() => String(getTaskEstimate(task) ?? ''));
@@ -109,7 +110,7 @@ function FinishForm({ task, logged, busy, error, onFinish }: FinishFormProps) {
           isDisabled={busy || !draft.trim()}
           onPress={() => submit(true)}
         >
-          {busy && action === 'log' && <Spinner size="sm" color={penPaint.cream} />}
+          {busy && action === 'log' && <Spinner size="sm" color={penPaint.onAccent} />}
           <Button.Label>Log &amp; finish</Button.Label>
         </Button>
         <Button

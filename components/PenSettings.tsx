@@ -1,14 +1,18 @@
 import * as Haptics from 'expo-haptics';
 import { Button, Dialog, Menu, Spinner, Typography } from 'heroui-native';
 import { router } from 'expo-router';
-import { CalendarDays, Clock3, FlaskConical, PawPrint, Settings } from 'lucide-react-native';
+import { CalendarDays, Clock3, FlaskConical, Settings } from 'lucide-react-native';
 import { useState } from 'react';
 import { View } from 'react-native';
 
+import { AppearanceSettings } from '@/components/AppearanceSettings';
 import { CheckInDayDialog } from '@/components/CheckInDayDialog';
 import { WeeklyHoursStepper } from '@/components/WeeklyHoursStepper';
 import type { AllotData } from '@/lib/allotStore';
-import { penPaint } from '@/lib/penTheme';
+import { usePenPaint } from '@/lib/penTheme';
+import { useThemePack } from '@/lib/themes/useThemePack';
+import { CompanionWeightIcon } from '@/components/CompanionMarks';
+import { Palette } from 'lucide-react-native';
 
 export function PenSettings({
   data,
@@ -23,6 +27,9 @@ export function PenSettings({
   onToggleDemo: () => void;
   onSaveHours: (hours: number) => Promise<void>;
 }) {
+  const penPaint = usePenPaint();
+  const { copy } = useThemePack();
+  const [appearanceOpen, setAppearanceOpen] = useState(false);
   const { weeklyHours } = data.settings;
   const [dayOpen, setDayOpen] = useState(false);
   const [hoursOpen, setHoursOpen] = useState(false);
@@ -73,6 +80,10 @@ export function PenSettings({
             width={218}
             className="border-pen-line bg-pen-paper"
           >
+            <Menu.Item onPress={() => setAppearanceOpen(true)}>
+              <Palette size={17} strokeWidth={1.8} color={penPaint.outline} />
+              <Menu.ItemTitle>Appearance &amp; theme</Menu.ItemTitle>
+            </Menu.Item>
             <Menu.Item onPress={openHours}>
               <Clock3 size={17} strokeWidth={1.8} color={penPaint.outline} />
               <Menu.ItemTitle>Change weekly hours</Menu.ItemTitle>
@@ -82,16 +93,25 @@ export function PenSettings({
               <Menu.ItemTitle>Change check-in day</Menu.ItemTitle>
             </Menu.Item>
             <Menu.Item onPress={() => router.push('/adjust-shares')}>
-              <PawPrint size={17} strokeWidth={1.8} color={penPaint.outline} />
+              <CompanionWeightIcon size={17} strokeWidth={1.8} color={penPaint.outline} />
               <Menu.ItemTitle>Adjust shares</Menu.ItemTitle>
             </Menu.Item>
             <Menu.Item onPress={onToggleDemo}>
               <FlaskConical size={17} strokeWidth={1.8} color={penPaint.outline} />
-              <Menu.ItemTitle>{isDemo ? 'Exit demo' : 'Load demo pets'}</Menu.ItemTitle>
+              <Menu.ItemTitle>
+                {isDemo ? 'Exit demo' : `Load demo ${copy.companions}`}
+              </Menu.ItemTitle>
             </Menu.Item>
           </Menu.Content>
         </Menu.Portal>
       </Menu>
+      {appearanceOpen && (
+        <AppearanceSettings
+          settings={data.settings}
+          onSave={(changes) => onSave({ ...data, settings: { ...data.settings, ...changes } })}
+          onClose={() => setAppearanceOpen(false)}
+        />
+      )}
       {dayOpen && <CheckInDayDialog data={data} save={onSave} onClose={() => setDayOpen(false)} />}
       <Dialog
         isOpen={hoursOpen}

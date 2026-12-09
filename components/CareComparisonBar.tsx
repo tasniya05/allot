@@ -5,7 +5,7 @@ import { LinearGradient } from '@/components/ui/primitives/LinearGradient';
 import type { Animal } from '@/lib/allotStore';
 import { getBarLayout } from '@/lib/barLayout';
 import { formatMinutes } from '@/lib/care';
-import { careExtraPaint, penPaint } from '@/lib/penTheme';
+import { useCareExtraPaint, usePenPaint } from '@/lib/penTheme';
 
 export function CareComparisonBar({
   animal,
@@ -22,13 +22,15 @@ export function CareComparisonBar({
   sleeping?: boolean;
   compact?: boolean;
 }) {
+  const penPaint = usePenPaint();
+  const careExtraPaint = useCareExtraPaint();
   const { planWidth, fillWidth, extraWidth, extraMinutes, clipped } = getBarLayout(
     planned,
     given,
     maxPlanned,
   );
   const fill = animal ? penPaint[animal] : penPaint.sleeping;
-  const extra = animal ? careExtraPaint[animal] : penPaint.ink;
+  const extra = animal ? careExtraPaint[animal] : careExtraPaint.other;
 
   return (
     <View className={compact ? 'gap-0.5' : 'gap-1.5'}>
@@ -104,14 +106,14 @@ export function CareComparisonBar({
               <Typography
                 className="text-[11px] leading-4 font-bold"
                 numberOfLines={1}
-                style={{ color: extra }}
+                style={{ color: penPaint.ink }}
                 accessibilityLabel={`${formatMinutes(extraMinutes)} extra`}
               >
                 {`+${formatMinutes(extraMinutes)}`}
               </Typography>
             </View>
           ) : (
-            <Typography className="text-xs font-semibold" style={{ color: extra }}>
+            <Typography className="text-xs font-semibold" style={{ color: penPaint.ink }}>
               {`+${formatMinutes(extraMinutes)} extra`}
             </Typography>
           ))}

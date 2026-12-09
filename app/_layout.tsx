@@ -8,7 +8,8 @@ import { useEffect } from 'react';
 import { requireOptionalNativeModule } from 'expo';
 import * as DevClient from 'expo-dev-client';
 import { HeroUINativeProvider } from 'heroui-native';
-import { Uniwind, useUniwind } from 'uniwind';
+import { useUniwind } from 'uniwind';
+import { useThemeColor } from 'heroui-native';
 import {
   DarkTheme,
   DefaultTheme,
@@ -47,14 +48,44 @@ export { ErrorBoundary };
 patchExpoGoAssetUrls();
 registerColorTokens();
 
-// Starter is light-only by default. Remove this when implementing requested dark mode.
-Uniwind.setTheme('light');
-
 void SplashScreen.preventAutoHideAsync();
 
-export default function RootLayout() {
+function ThemedStack() {
   const { theme } = useUniwind();
+  const [background, foreground, surface, border, accent] = useThemeColor([
+    'background',
+    'foreground',
+    'surface',
+    'border',
+    'accent',
+  ]);
+  const base = theme === 'dark' ? DarkTheme : DefaultTheme;
+  return (
+    <ThemeProvider
+      value={{
+        ...base,
+        colors: {
+          ...base.colors,
+          background,
+          text: foreground,
+          card: surface,
+          border,
+          primary: accent,
+        },
+      }}
+    >
+      <Stack>
+        <Stack.Screen name="(tabs)" options={{ title: 'Home', headerShown: false }} />
+        <Stack.Screen name="add-pet" />
+        <Stack.Screen name="adjust-shares" options={{ title: 'Adjust shares' }} />
+        <Stack.Screen name="history" options={{ title: 'History' }} />
+        <Stack.Screen name="pet/[id]" />
+      </Stack>
+    </ThemeProvider>
+  );
+}
 
+export default function RootLayout() {
   // Report uncaught JS errors and unhandled promise rejections to parent (Bilt preview iframe)
   useEffect(() => {
     if (Platform.OS !== 'web' || typeof window === 'undefined') return undefined;
@@ -109,17 +140,9 @@ export default function RootLayout() {
     <GestureHandlerRootView style={{ flex: 1 }}>
       <KeyboardProvider>
         <HeroUINativeProvider>
-          <ThemeProvider value={theme === 'dark' ? DarkTheme : DefaultTheme}>
-            <PenSessionProvider>
-              <Stack>
-                <Stack.Screen name="(tabs)" options={{ title: 'Home', headerShown: false }} />
-                <Stack.Screen name="add-pet" options={{ title: 'Add a pet' }} />
-                <Stack.Screen name="adjust-shares" options={{ title: 'Adjust shares' }} />
-                <Stack.Screen name="history" options={{ title: 'History' }} />
-                <Stack.Screen name="pet/[id]" options={{ title: 'Pet' }} />
-              </Stack>
-            </PenSessionProvider>
-          </ThemeProvider>
+          <PenSessionProvider>
+            <ThemedStack />
+          </PenSessionProvider>
           <InstallPrompt />
         </HeroUINativeProvider>
       </KeyboardProvider>

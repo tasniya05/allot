@@ -4,7 +4,7 @@ import { Minus, Plus } from 'lucide-react-native';
 import { View } from 'react-native';
 
 import { MAX_WEEKLY_HOURS, MIN_WEEKLY_HOURS } from '@/lib/allotStore';
-import { penPaint } from '@/lib/penTheme';
+import { usePenPaint } from '@/lib/penTheme';
 
 export function WeeklyHoursStepper({
   hours,
@@ -15,6 +15,7 @@ export function WeeklyHoursStepper({
   onChange: (hours: number) => void;
   disabled?: boolean;
 }) {
+  const penPaint = usePenPaint();
   function adjust(delta: number) {
     const next = Math.max(MIN_WEEKLY_HOURS, Math.min(MAX_WEEKLY_HOURS, hours + delta));
     if (next === hours) return;

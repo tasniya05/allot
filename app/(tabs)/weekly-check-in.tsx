@@ -1,7 +1,8 @@
 import * as Haptics from 'expo-haptics';
 import { Redirect, router } from 'expo-router';
 import { Button, LinkButton, Skeleton, Spinner, Switch, Typography } from 'heroui-native';
-import { Moon, PawPrint } from 'lucide-react-native';
+import { Moon } from 'lucide-react-native';
+import { CompanionWeightIcon } from '@/components/CompanionMarks';
 import { useRef, useState, type ReactNode } from 'react';
 import { FlatList, ScrollView, View } from 'react-native';
 
@@ -11,10 +12,12 @@ import { CheckInDayDialog, checkInDayNotice } from '@/components/CheckInDayDialo
 import { PetSprite } from '@/components/PetSprite';
 import { getLeadChangeNotes, ShareEditorFields } from '@/components/ShareEditor';
 import { Screen } from '@/components/ui/Screen';
-import { MAX_ACTIVE_PETS, PET_LIMIT_MESSAGE, type AllotData, type Pet } from '@/lib/allotStore';
+import { MAX_ACTIVE_PETS, type AllotData, type Pet } from '@/lib/allotStore';
 import { chooseLead, getWeekSummary, setNoLead } from '@/lib/care';
 import { usePenSession } from '@/lib/penSession';
-import { penPaint } from '@/lib/penTheme';
+import { usePenPaint } from '@/lib/penTheme';
+import { useThemePack } from '@/lib/themes/useThemePack';
+import { companionLimitMessage } from '@/lib/themes';
 import { formatWeekRange } from '@/lib/usePen';
 import {
   checkInDraft,
@@ -24,7 +27,6 @@ import {
   shouldShowCheckIn,
 } from '@/lib/weekPlan';
 
-const HEADINGS = ['How did the week go?', "Who's napping?", 'Who leads next week?'];
 const frameClass = 'mx-auto w-full max-w-[460px] flex-1 px-5 pb-4';
 
 export default function WeeklyCheckInScreen() {
@@ -72,6 +74,7 @@ function CheckInEntry({
   date: Date;
   save: (data: AllotData) => Promise<void>;
 }) {
+  const penPaint = usePenPaint();
   const [startedWeek, setStartedWeek] = useState<string | null>(null);
   const [dayOpen, setDayOpen] = useState(false);
   const week = startedWeek ?? getDueCheckIn(data, date)?.week;
@@ -141,6 +144,13 @@ function CheckInFlow({
   save: (data: AllotData) => Promise<void>;
   onDone: () => void;
 }) {
+  const { copy, id: theme } = useThemePack();
+  const penPaint = usePenPaint();
+  const headings = [
+    'How did the week go?',
+    theme === 'pets' ? 'Who’s napping?' : `Active ${copy.companions}`,
+    `${copy.lead} for next week`,
+  ];
   const [pets, setPets] = useState(() => checkInDraft(data, week));
   const [step, setStep] = useState(0);
   const [notes, setNotes] = useState<string[]>([]);
@@ -153,7 +163,7 @@ function CheckInFlow({
   function togglePet(pet: Pet, awake: boolean) {
     setWarning('');
     if (awake && pets.filter((item) => item.status === 'active').length >= MAX_ACTIVE_PETS) {
-      setWarning(PET_LIMIT_MESSAGE);
+      setWarning(companionLimitMessage(copy));
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
       return;
     }
@@ -171,7 +181,7 @@ function CheckInFlow({
     if (next === 2) {
       const lead = pets.find((pet) => pet.status === 'active' && pet.isLead);
       const adjusted = lead ? chooseLead(pets, lead.id) : setNoLead(pets);
-      setNotes(getLeadChangeNotes(pets, adjusted));
+      setNotes(getLeadChangeNotes(pets, adjusted, copy));
       setPets(adjusted);
     }
     setWarning('');
@@ -210,10 +220,10 @@ function CheckInFlow({
       <View className="gap-3 pt-3 pb-4">
         <View
           accessible
-          accessibilityLabel={`Step ${step + 1} of ${HEADINGS.length}`}
+          accessibilityLabel={`Step ${step + 1} of ${headings.length}`}
           className="flex-row items-center gap-1.5"
         >
-          {HEADINGS.map((heading, index) => (
+          {headings.map((heading, index) => (
             <View
               key={heading}
               className={`size-2.5 rounded-full ${step === index ? 'bg-accent' : index < step ? 'bg-pen-rose' : 'bg-pen-track'}`}
@@ -225,7 +235,7 @@ function CheckInFlow({
           accessibilityLiveRegion="polite"
           className="text-[29px] leading-9 font-extrabold tracking-[-0.7px]"
         >
-          {HEADINGS[step]}
+          {headings[step]}
         </Typography.Heading>
       </View>
       {step === 0 && <WeekReview data={data} week={week} dayLink={dayLink} />}
@@ -237,13 +247,16 @@ function CheckInFlow({
           showsVerticalScrollIndicator={false}
           ItemSeparatorComponent={() => <View className="h-2" />}
           ListEmptyComponent={
-            <Typography className="text-muted py-6 text-center">No pets to tuck in yet.</Typography>
+            <Typography className="text-muted py-6 text-center">
+              No {copy.companions} to review yet.
+            </Typography>
           }
           renderItem={({ item }) => (
             <View className="bg-pen-paper border-pen-line flex-row items-center gap-2.5 rounded-[18px] border px-3 py-2">
               <View aria-hidden>
                 <PetSprite
                   animal={item.animal}
+                  identity={item}
                   size={46}
                   sleeping={item.status === 'hibernating'}
                 />
@@ -251,12 +264,16 @@ function CheckInFlow({
               <View className="flex-1">
                 <Typography className="text-base font-bold">{item.name}</Typography>
                 <Typography className="text-muted text-xs font-semibold">
-                  {item.status === 'active' ? 'Awake' : 'Napping'}
+                  {item.status === 'active'
+                    ? theme === 'pets'
+                      ? 'Awake'
+                      : 'Active'
+                    : copy.hibernated}
                 </Typography>
               </View>
               <Switch
                 testID={`check-in-awake-${item.id}`}
-                accessibilityLabel={`Keep ${item.name} awake`}
+                accessibilityLabel={`Keep ${item.name} active`}
                 isSelected={item.status === 'active'}
                 onSelectedChange={(awake) => togglePet(item, awake)}
               >
@@ -307,7 +324,7 @@ function CheckInFlow({
             testID="check-in-next"
             onPress={() => (step === 2 ? void finish() : goToStep(step + 1))}
           >
-            {saving && <Spinner size="sm" color={penPaint.cream} />}
+            {saving && <Spinner size="sm" color={penPaint.onAccent} />}
             <Button.Label>
               {step === 2 ? (saving ? 'Saving…' : 'Finish check-in') : 'Continue'}
             </Button.Label>
@@ -327,8 +344,15 @@ function WeekReview({
   week: string;
   dayLink: ReactNode;
 }) {
+  const penPaint = usePenPaint();
+  const { copy } = useThemePack();
   const record = getWeekRecord(data.weekRecords, week);
-  const summary = record ? getWeekSummary(record, data.pets, data.careLogs) : null;
+  const summary = record
+    ? getWeekSummary(record, data.pets, data.careLogs, {
+        companion: copy.companion,
+        lead: copy.lead.toLowerCase(),
+      })
+    : null;
   const maxPlanned = Math.max(0, ...Object.values(record?.plannedMinutes ?? {}));
   return (
     <FlatList
@@ -351,9 +375,9 @@ function WeekReview({
       }
       ListEmptyComponent={
         <View className="items-center gap-2 py-6">
-          <PawPrint size={22} strokeWidth={1.8} color={penPaint.outline} />
+          <CompanionWeightIcon size={22} strokeWidth={1.8} color={penPaint.outline} />
           <Typography className="text-muted text-center">
-            Pets in your weekly plan will appear here.
+            Your weekly plan will appear here.
           </Typography>
         </View>
       }
@@ -369,7 +393,7 @@ function WeekReview({
       renderItem={({ item: { pet, planned, given } }) => (
         <View className="bg-pen-paper border-pen-line flex-row items-center gap-3 rounded-[18px] border px-3 py-3">
           <View aria-hidden>
-            <PetSprite animal={pet.animal} size={52} sleeping={!planned} />
+            <PetSprite animal={pet.animal} identity={pet} size={52} sleeping={!planned} />
           </View>
           <View className="min-w-0 flex-1 gap-1.5">
             <Typography className="text-base font-bold">{pet.name}</Typography>

@@ -9,7 +9,12 @@ import { shouldShowCheckIn } from '@/lib/weekPlan';
 
 export default function TabLayout() {
   const { theme } = useUniwind();
-  const [accent, background] = useThemeColor(['accent', 'background']);
+  const [accent, background, muted, border] = useThemeColor([
+    'accent',
+    'background',
+    'muted',
+    'border',
+  ]);
   const { state, data } = usePenSession();
   const due = state.status === 'ready' && data && shouldShowCheckIn(data, state.date);
 
@@ -18,6 +23,10 @@ export default function TabLayout() {
       <StatusBar style={theme === 'dark' ? 'light' : 'dark'} />
       <NativeTabs
         tintColor={accent}
+        iconColor={{ default: muted, selected: accent }}
+        labelStyle={{ default: { color: muted }, selected: { color: accent } }}
+        shadowColor={border}
+        disableTransparentOnScrollEdge
         backgroundColor={background}
         hidden={state.status !== 'ready'}
         screenListeners={({ navigation }) => ({

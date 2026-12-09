@@ -37,7 +37,7 @@ export default function AdjustSharesScreen() {
           headerRight: ({ canGoBack }) =>
             canGoBack ? null : (
               <Button size="sm" variant="ghost" onPress={returnToPen}>
-                <Button.Label>Pen</Button.Label>
+                <Button.Label>Home</Button.Label>
               </Button>
             ),
         }}

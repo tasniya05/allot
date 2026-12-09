@@ -1,7 +1,7 @@
 import * as Haptics from 'expo-haptics';
 import { Stack, router, useFocusEffect } from 'expo-router';
 import { Button, PressableFeedback, Skeleton, Typography, useToast } from 'heroui-native';
-import { CalendarDays, CloudAlert, Moon, PawPrint, Plus } from 'lucide-react-native';
+import { CalendarDays, CloudAlert, Moon, Plus } from 'lucide-react-native';
 import { useCallback, useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { ScrollView, View } from 'react-native';
 import Animated, {
@@ -18,10 +18,13 @@ import { AllotSetup } from '@/components/AllotSetup';
 import { ActivePetCard, SleepingPet, WeeklyCare } from '@/components/PenCards';
 import { PenSettings } from '@/components/PenSettings';
 import { Screen } from '@/components/ui/Screen';
-import { createDemoData, MAX_ACTIVE_PETS, PET_LIMIT_MESSAGE } from '@/lib/allotStore';
+import { createDemoData, MAX_ACTIVE_PETS } from '@/lib/allotStore';
 import { getCareThisWeek, getMood, getShares, getTotalCareThisWeek } from '@/lib/care';
 import { getOpenTasks } from '@/lib/tasks';
-import { penPaint } from '@/lib/penTheme';
+import { usePenPaint } from '@/lib/penTheme';
+import { useThemePack } from '@/lib/themes/useThemePack';
+import { companionLimitMessage } from '@/lib/themes';
+import { CompanionRestIcon, CompanionWeightIcon } from '@/components/CompanionMarks';
 import { formatWeekRange } from '@/lib/usePen';
 import { usePenSession } from '@/lib/penSession';
 import { usePettingSpeech } from '@/lib/usePettingSpeech';
@@ -38,18 +41,24 @@ function PetArrival({
   speaking: boolean;
   children: ReactNode;
 }) {
+  const { hasSpeech } = useThemePack();
   const reducedMotion = useReducedMotion();
+  const scale = useSharedValue(1);
   const lift = useSharedValue(0);
   const opacity = useSharedValue(1);
   const motion = useAnimatedStyle(() => ({
     opacity: opacity.get(),
-    transform: [{ translateY: lift.get() }],
+    transform: [{ translateY: lift.get() }, { scale: scale.get() }],
   }));
   useEffect(() => {
     if (!hello) return;
     if (reducedMotion) {
       opacity.set(0.65);
       opacity.set(withTiming(1, { duration: 180 }));
+    } else if (!hasSpeech) {
+      scale.set(
+        withSequence(withTiming(1.025, { duration: 120 }), withTiming(1, { duration: 180 })),
+      );
     } else {
       lift.set(
         withSequence(
@@ -58,7 +67,7 @@ function PetArrival({
         ),
       );
     }
-  }, [hello, lift, opacity, reducedMotion]);
+  }, [hello, lift, opacity, reducedMotion, hasSpeech, scale]);
   return (
     <Animated.View
       style={{ zIndex: speaking ? 1 : 0 }}
@@ -70,6 +79,8 @@ function PetArrival({
 }
 
 export default function PenScreen() {
+  const penPaint = usePenPaint();
+  const { copy, hasSpeech } = useThemePack();
   const { state, retry, save, data, demo, setDemo, saveDisplayedPen, newPetId, setNewPetId } =
     usePenSession();
   const [helloId, setHelloId] = useState<string | null>(null);
@@ -98,7 +109,12 @@ export default function PenScreen() {
     if (demo) {
       setDemo(null);
     } else {
-      setDemo(createDemoData(new Date()));
+      const sample = createDemoData(new Date());
+      if (data) {
+        sample.settings.appearance = data.settings.appearance;
+        sample.settings.companionTheme = data.settings.companionTheme;
+      }
+      setDemo(sample);
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     }
   }
@@ -121,7 +137,7 @@ export default function PenScreen() {
   function addPet() {
     if (atCapacity) {
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-      toast.show({ id: 'pet-limit', label: PET_LIMIT_MESSAGE });
+      toast.show({ id: 'pet-limit', label: companionLimitMessage(copy) });
       return;
     }
     router.push('/add-pet');
@@ -172,7 +188,7 @@ export default function PenScreen() {
                 className="bg-pen-rose-wash size-9 items-center justify-center rounded-[13px]"
                 accessible={false}
               >
-                <PawPrint size={19} strokeWidth={1.8} color={penPaint.doodle} />
+                <CompanionWeightIcon size={19} strokeWidth={1.8} color={penPaint.doodle} />
               </View>
               <Typography className="text-[30px] leading-9 font-extrabold tracking-[-1.45px]">
                 Allot
@@ -218,7 +234,7 @@ export default function PenScreen() {
             <>
               {demo && (
                 <Typography className="text-pen-rose-ink bg-pen-rose-wash mb-2 self-start rounded-full px-3 py-1 text-xs font-semibold">
-                  Demo pen
+                  Demo
                 </Typography>
               )}
               {dueCheckIn && (
@@ -245,7 +261,7 @@ export default function PenScreen() {
                   type="h2"
                   className="text-[25px] leading-8 font-extrabold tracking-[-0.85px]"
                 >
-                  The pen
+                  {copy.homeTitle}
                 </Typography.Heading>
                 <View className="flex-row items-center gap-2.5">
                   <Typography className="text-muted text-[12px] font-semibold">
@@ -255,14 +271,14 @@ export default function PenScreen() {
                     testID="add-pet"
                     isIconOnly
                     variant={atCapacity ? 'ghost' : 'primary'}
-                    className={atCapacity ? 'size-11 bg-neutral-200' : 'size-11'}
-                    accessibilityLabel="Add a pet"
+                    className={atCapacity ? 'bg-default size-11' : 'size-11'}
+                    accessibilityLabel={`Add ${copy.companion === 'area' ? 'an' : 'a'} ${copy.companion}`}
                     onPress={addPet}
                   >
                     <Plus
                       size={21}
                       strokeWidth={1.8}
-                      color={atCapacity ? penPaint.outline : penPaint.cream}
+                      color={atCapacity ? penPaint.outline : penPaint.onAccent}
                     />
                   </Button>
                 </View>
@@ -280,7 +296,7 @@ export default function PenScreen() {
                       key={pet.id}
                       arriving={newPetId === pet.id}
                       hello={helloId === pet.id}
-                      speaking={bubble?.petId === pet.id}
+                      speaking={hasSpeech && bubble?.petId === pet.id}
                     >
                       <ActivePetCard
                         pet={pet}
@@ -300,28 +316,30 @@ export default function PenScreen() {
                         onOpen={() =>
                           router.push({ pathname: '/pet/[id]', params: { id: pet.id } })
                         }
-                        onPet={() => showPettingSpeech(pet)}
+                        onPet={() => {
+                          if (hasSpeech) showPettingSpeech(pet);
+                        }}
                       />
                     </PetArrival>
                   ))}
                 </View>
               ) : (
                 <View className="border-pen-line flex-row items-center gap-2.5 rounded-[18px] border p-4">
-                  <PawPrint size={19} strokeWidth={1.8} color={penPaint.outline} />
+                  <CompanionWeightIcon size={19} strokeWidth={1.8} color={penPaint.outline} />
                   <Typography className="text-muted flex-1">
-                    Active pets will appear here.
+                    Active {copy.companions} will appear here.
                   </Typography>
                 </View>
               )}
               {!!sleeping.length && (
                 <View className="mt-3 gap-1.5">
                   <View className="flex-row items-center gap-2">
-                    <Moon size={15} strokeWidth={1.8} color={penPaint.sleeping} />
+                    <CompanionRestIcon size={15} strokeWidth={1.8} color={penPaint.sleeping} />
                     <Typography.Heading
                       type="h2"
                       className="text-pen-sleep-ink text-[16px] leading-6 font-bold"
                     >
-                      Sleeping
+                      {copy.hibernated}
                     </Typography.Heading>
                   </View>
                   {sleeping.map((pet) => (

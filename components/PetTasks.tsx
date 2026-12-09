@@ -8,7 +8,7 @@ import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
 
 import type { CareLog } from '@/lib/allotStore';
 import { formatMinutes } from '@/lib/care';
-import { penPaint } from '@/lib/penTheme';
+import { usePenPaint } from '@/lib/penTheme';
 import {
   getTaskEstimate,
   getTaskTime,
@@ -62,6 +62,7 @@ export function PetTasks({
   onComplete: (id: string) => void;
   onDelete: (id: string) => void;
 }) {
+  const penPaint = usePenPaint();
   const [adding, setAdding] = useState(false);
   const [draft, setDraft] = useState('');
   const [size, setSize] = useState<TaskSize>();
@@ -158,7 +159,7 @@ export function PetTasks({
             className="text-pen-rose-ink px-3 py-1 text-sm"
             accessibilityLiveRegion="polite"
           >
-            {`${name}'s paws are full. Finish or remove a task first.`}
+            {`Finish or remove one of ${name}’s tasks first.`}
           </Typography>
         ) : adding ? (
           <View className="gap-1.5">

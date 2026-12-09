@@ -23,11 +23,25 @@ import type { Mood } from '@/lib/care';
 import { penPaint } from '@/lib/penTheme';
 import { petSprites } from '@/lib/sprites';
 
+import { QuietCompanionSprite, type CompanionSpriteProps } from './CompanionSprite';
+import { useThemePack } from '@/lib/themes/useThemePack';
+import type { CompanionTheme } from '@/lib/themes/types';
+
+export function CompanionSprite({
+  theme,
+  ...props
+}: CompanionSpriteProps & { theme?: CompanionTheme }) {
+  const active = useThemePack();
+  const id = theme ?? active.id;
+  return id === 'pets' ? <PetsSprite {...props} /> : <QuietCompanionSprite {...props} theme={id} />;
+}
+export const PetSprite = CompanionSprite;
+
 export type PetReaction = { kind: 'feed' | 'wake' | 'task' };
 
 type Petting = { id: string; name: string; onPet?: () => void };
 
-export function PetSprite({
+export function PetsSprite({
   animal,
   mood,
   sleeping = false,

@@ -9,12 +9,18 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { PetFormFields } from '@/components/PetFormFields';
 import { PetSharePreview } from '@/components/PetSharePreview';
 import { Screen } from '@/components/ui/Screen';
-import { MAX_ACTIVE_PETS, PET_LIMIT_MESSAGE, type Animal, type Pet } from '@/lib/allotStore';
+import { MAX_ACTIVE_PETS, type Animal, type Pet } from '@/lib/allotStore';
 import { DEFAULT_PAW_WEIGHT, withNewPet } from '@/lib/care';
-import { penPaint } from '@/lib/penTheme';
+import { usePenPaint } from '@/lib/penTheme';
+import { useThemePack } from '@/lib/themes/useThemePack';
+import { companionLimitMessage } from '@/lib/themes';
+import type { CompanionIcon } from '@/lib/themes/minimal';
 import { usePenSession } from '@/lib/penSession';
 
 export default function AddPetScreen() {
+  const penPaint = usePenPaint();
+  const { copy } = useThemePack();
+  const [icon, setIcon] = useState<CompanionIcon>();
   const navigation = useNavigation();
   const { bottom: bottomInset } = useSafeAreaInsets();
   const [footerHeight, setFooterHeight] = useState(0);
@@ -32,6 +38,7 @@ export default function AddPetScreen() {
     id: 'new-pet-preview',
     name: name.trim(),
     animal,
+    icon,
     lifeArea: lifeArea.trim(),
     status: 'active',
     isLead: false,
@@ -72,7 +79,7 @@ export default function AddPetScreen() {
     <Screen>
       <Stack.Screen
         options={{
-          title: 'Add a pet',
+          title: `Add ${copy.companion === 'area' ? 'an' : 'a'} ${copy.companion}`,
           headerStyle: { backgroundColor: background },
           headerTintColor: foreground,
           headerShadowVisible: false,
@@ -80,7 +87,7 @@ export default function AddPetScreen() {
           headerRight: ({ canGoBack }) =>
             canGoBack ? null : (
               <Button size="sm" variant="ghost" onPress={() => router.dismissTo('/')}>
-                <Button.Label>Pen</Button.Label>
+                <Button.Label>Home</Button.Label>
               </Button>
             ),
         }}
@@ -103,9 +110,9 @@ export default function AddPetScreen() {
         )}
         {data && full && (
           <View className="gap-3 pt-6">
-            <Typography className="text-muted">{PET_LIMIT_MESSAGE}</Typography>
+            <Typography className="text-muted">{companionLimitMessage(copy)}</Typography>
             <Button onPress={() => router.dismissTo('/')}>
-              <Button.Label>Back to the pen</Button.Label>
+              <Button.Label>Back to Home</Button.Label>
             </Button>
           </View>
         )}
@@ -120,6 +127,8 @@ export default function AddPetScreen() {
               <View className="gap-5 pt-4 pb-4">
                 <PetFormFields
                   name={name}
+                  icon={icon}
+                  onIconChange={setIcon}
                   animal={animal}
                   lifeArea={lifeArea}
                   onNameChange={setName}
@@ -138,13 +147,17 @@ export default function AddPetScreen() {
               >
                 {failed && (
                   <Typography className="text-danger" accessibilityRole="alert">
-                    Couldn’t save your pet. Try again.
+                    Couldn’t save this {copy.companion}. Try again.
                   </Typography>
                 )}
                 <Button testID="welcome-pet" size="lg" isDisabled={saving} onPress={welcomePet}>
-                  {saving && <Spinner size="sm" color={penPaint.cream} />}
+                  {saving && <Spinner size="sm" color={penPaint.onAccent} />}
                   <Button.Label className="min-w-0 shrink text-center" numberOfLines={1}>
-                    {saving ? 'Saving…' : draft.name ? `Welcome ${draft.name}` : 'Welcome pet'}
+                    {saving
+                      ? 'Saving…'
+                      : draft.name
+                        ? `Welcome ${draft.name}`
+                        : `Add ${copy.companion}`}
                   </Button.Label>
                 </Button>
               </View>

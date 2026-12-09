@@ -8,15 +8,12 @@ import {
   Typography,
   useThemeColor,
 } from 'heroui-native';
+import { BookOpen, Check, ChevronDown, ChevronUp } from 'lucide-react-native';
 import {
-  BookOpen,
-  Check,
-  ChevronDown,
-  ChevronUp,
-  Crown,
-  Moon,
-  PawPrint,
-} from 'lucide-react-native';
+  CompanionLeadIcon,
+  CompanionRestIcon,
+  CompanionWeightIcon,
+} from '@/components/CompanionMarks';
 import { useMemo, useState } from 'react';
 import { FlatList, View } from 'react-native';
 
@@ -32,7 +29,8 @@ import {
   type HistoryWeek,
 } from '@/lib/history';
 import { usePenSession } from '@/lib/penSession';
-import { penPaint } from '@/lib/penTheme';
+import { usePenPaint } from '@/lib/penTheme';
+import { useThemePack } from '@/lib/themes/useThemePack';
 
 const cardClass = 'bg-pen-paper border-pen-line rounded-[22px] border p-4 shadow-none';
 const weekDate = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short' });
@@ -64,7 +62,7 @@ export default function HistoryScreen({ showHeader = true }: { showHeader?: bool
             headerRight: ({ canGoBack }) =>
               canGoBack ? null : (
                 <Button size="sm" variant="ghost" onPress={() => router.dismissTo('/')}>
-                  <Button.Label>Pen</Button.Label>
+                  <Button.Label>Home</Button.Label>
                 </Button>
               ),
           }}
@@ -136,6 +134,7 @@ export default function HistoryScreen({ showHeader = true }: { showHeader?: bool
 }
 
 function FirstWeek({ checkInDay }: { checkInDay: CheckInDay }) {
+  const penPaint = usePenPaint();
   return (
     <Card className="bg-pen-sleep gap-2.5 rounded-[22px] p-5 shadow-none">
       <BookOpen size={23} strokeWidth={1.8} color={penPaint.sleeping} aria-hidden />
@@ -147,6 +146,8 @@ function FirstWeek({ checkInDay }: { checkInDay: CheckInDay }) {
 }
 
 function LastWeeks({ weeks }: { weeks: HistoryWeek[] }) {
+  const { copy } = useThemePack();
+  const leadLabel = copy.lead.toLowerCase();
   const trends = [...getPetTrends(weeks).values()];
   const maxPlanned = Math.max(0, ...trends.map((pet) => pet.plannedMinutes));
   const leaders = weeks.flatMap(({ leadPet }) =>
@@ -161,7 +162,7 @@ function LastWeeks({ weeks }: { weeks: HistoryWeek[] }) {
   const total = trends.reduce((sum, pet) => sum + pet.actualMinutes, 0);
   const headline =
     leaders.length > 0 && leadShares > 0
-      ? `Your lead got its share ${leadShares} of ${leaders.length} ${leaders.length === 1 ? 'week' : 'weeks'}${leaders.length < weeks.length ? ' with a lead' : ''}.`
+      ? `Your ${leadLabel} got its share ${leadShares} of ${leaders.length} ${leaders.length === 1 ? 'week' : 'weeks'}${leaders.length < weeks.length ? ' with a ' + leadLabel : ''}.`
       : most
         ? most.lifeArea?.trim()
           ? `You logged the most time on ${most.lifeArea.trim()}.`
@@ -183,8 +184,8 @@ function LastWeeks({ weeks }: { weeks: HistoryWeek[] }) {
       {trends.map((pet) => {
         const nap =
           weeks.length === 1
-            ? `${pet.name} napped that week`
-            : `${pet.name} napped ${pet.nappingWeeks} of ${weeks.length} weeks`;
+            ? `${pet.name} was ${copy.hibernated.toLowerCase()} that week`
+            : `${pet.name} was ${copy.hibernated.toLowerCase()} ${pet.nappingWeeks} of ${weeks.length} weeks`;
         const line =
           pet.percentageOfPlan !== null
             ? `${pet.name} got ${Math.round(pet.percentageOfPlan)}% of its plan`
@@ -236,6 +237,8 @@ function WeekCard({
   newestYear: number;
   onToggle: () => void;
 }) {
+  const penPaint = usePenPaint();
+  const { copy } = useThemePack();
   const start = new Date(week.weekStartDate);
   const dateLabel = (start.getFullYear() === newestYear ? weekDate : weekDateWithYear).format(
     start,
@@ -251,7 +254,7 @@ function WeekCard({
         className="flex-row items-center gap-3 rounded-[22px] px-4 py-3"
         accessibilityRole="button"
         accessibilityState={{ expanded: open }}
-        accessibilityLabel={`${title}${week.isCurrent ? ', so far' : ''}, ${total}${week.leadPet ? `, lead: ${week.leadPet.name}` : ''}`}
+        accessibilityLabel={`${title}${week.isCurrent ? ', so far' : ''}, ${total}${week.leadPet ? `, ${copy.lead.toLowerCase()}: ${week.leadPet.name}` : ''}`}
         onPress={onToggle}
       >
         <View className="flex-1 gap-1">
@@ -263,7 +266,7 @@ function WeekCard({
             <Typography className="text-muted text-sm">{total}</Typography>
             {week.leadPet && (
               <View className="max-w-full flex-row items-center gap-1.5">
-                <Crown size={15} strokeWidth={1.8} color={penPaint.crown} aria-hidden />
+                <CompanionLeadIcon size={15} strokeWidth={1.8} color={penPaint.crown} aria-hidden />
                 <Typography className="text-pen-honey-ink shrink text-sm font-semibold">
                   {week.leadPet.name}
                 </Typography>
@@ -319,6 +322,7 @@ function PetTimeRow({
   maxPlanned: number;
   sleeping: boolean;
 }) {
+  const penPaint = usePenPaint();
   return (
     <View
       className={`flex-row items-center gap-2.5 px-2 ${sleeping ? 'bg-pen-sleep rounded-xl py-2' : ''}`}
@@ -328,9 +332,9 @@ function PetTimeRow({
         aria-hidden
       >
         {pet.animal ? (
-          <PetSprite animal={pet.animal} size={40} sleeping={sleeping} />
+          <PetSprite animal={pet.animal} identity={pet} size={40} sleeping={sleeping} />
         ) : (
-          <PawPrint size={22} strokeWidth={1.8} color={penPaint.sleeping} />
+          <CompanionWeightIcon size={22} strokeWidth={1.8} color={penPaint.sleeping} />
         )}
       </View>
       <View className="min-w-0 flex-1 gap-1">
@@ -341,11 +345,11 @@ function PetTimeRow({
             {pet.name}
           </Typography>
           {sleeping && (
-            <Moon
+            <CompanionRestIcon
               size={13}
               strokeWidth={1.8}
               color={penPaint.sleeping}
-              accessibilityLabel="Napping"
+              accessibilityLabel="Inactive"
             />
           )}
         </View>

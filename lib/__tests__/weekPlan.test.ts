@@ -20,7 +20,13 @@ const previousWeekStartDate = new Date(2025, 0, 27).toISOString();
 
 function makePen(): AllotData {
   return {
-    settings: { weeklyHours: 15, checkInDay: 'Sunday', weekStartDate },
+    settings: {
+      appearance: 'system',
+      companionTheme: 'pets',
+      weeklyHours: 15,
+      checkInDay: 'Sunday',
+      weekStartDate,
+    },
     pets: [makePet('lion', { isLead: true, weight: 4 }), makePet('fox'), makePet('owl')],
     careLogs: [makeLog('owl', 45)],
     tasks: [],

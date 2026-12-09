@@ -1,5 +1,6 @@
 import { Card, PressableFeedback, Typography } from 'heroui-native';
-import { Crown, Moon } from 'lucide-react-native';
+import { CompanionLeadIcon, CompanionRestIcon } from './CompanionMarks';
+import { useThemePack } from '@/lib/themes/useThemePack';
 import { View, useWindowDimensions } from 'react-native';
 
 import { CareComparisonBar } from '@/components/CareComparisonBar';
@@ -7,13 +8,13 @@ import { PetSpeechBubble } from '@/components/PetSpeechBubble';
 import { PetSprite } from '@/components/PetSprite';
 import type { Animal, Pet } from '@/lib/allotStore';
 import { formatMinutes, type Mood } from '@/lib/care';
-import { penPaint } from '@/lib/penTheme';
+import { usePenPaint } from '@/lib/penTheme';
 
 export const moodStyles = {
-  happy: { label: 'Happy', shell: 'bg-pen-happy', text: 'text-pen-happy-ink' },
-  okay: { label: 'Okay', shell: 'bg-pen-okay', text: 'text-pen-okay-ink' },
-  hungry: { label: 'Hungry', shell: 'bg-pen-hungry', text: 'text-pen-hungry-ink' },
-} satisfies Record<Mood, { label: string; shell: string; text: string }>;
+  happy: { shell: 'bg-pen-happy', text: 'text-pen-happy-ink' },
+  okay: { shell: 'bg-pen-okay', text: 'text-pen-okay-ink' },
+  hungry: { shell: 'bg-pen-hungry', text: 'text-pen-hungry-ink' },
+} satisfies Record<Mood, { shell: string; text: string }>;
 
 export const animalStyles = {
   lion: { tile: 'bg-pen-honey', fill: 'bg-pen-honey-fill' },
@@ -34,6 +35,8 @@ export function WeeklyCare({
   pets: readonly Pet[];
   care: Readonly<Record<string, number>>;
 }) {
+  const penPaint = usePenPaint();
+  const { copy } = useThemePack();
   const { width } = useWindowDimensions();
   const budget = weeklyHours * 60;
   const segments = pets
@@ -46,7 +49,7 @@ export function WeeklyCare({
     }));
   const otherCare = budget - remaining - segments.reduce((sum, entry) => sum + entry.minutes, 0);
   const breakdown = segments.map(({ name, minutes }) => `${name}: ${formatMinutes(minutes)}`);
-  if (otherCare > 0) breakdown.push(`Past pets: ${formatMinutes(otherCare)}`);
+  if (otherCare > 0) breakdown.push(`Past ${copy.companions}: ${formatMinutes(otherCare)}`);
 
   return (
     <Card variant="transparent" className="bg-pen-rose gap-1.5 rounded-[22px] px-4 py-2.5">
@@ -78,13 +81,14 @@ export function WeeklyCare({
 type PenCardActions = { pet: Pet; onOpen: () => void };
 
 function OpenPetCard({ pet, onOpen }: Pick<PenCardActions, 'pet' | 'onOpen'>) {
+  const { copy } = useThemePack();
   return (
     <PressableFeedback
       animation={false}
       className="absolute inset-0"
       testID={`open-pet-${pet.id}`}
       accessibilityRole="button"
-      accessibilityLabel={`Open ${pet.name}, ${pet.status === 'hibernating' ? 'sleeping' : pet.lifeArea}`}
+      accessibilityLabel={`Open ${pet.name}, ${pet.status === 'hibernating' ? copy.hibernated : pet.lifeArea}`}
       onPress={onOpen}
     />
   );
@@ -111,6 +115,8 @@ export function ActivePetCard({
   pettingLine?: string;
   onPet: () => void;
 }) {
+  const penPaint = usePenPaint();
+  const { copy, hasSpeech } = useThemePack();
   const lead = pet.isLead;
   const palette = animalStyles[pet.animal];
   const badge = moodStyles[mood];
@@ -127,6 +133,7 @@ export function ActivePetCard({
         >
           <PetSprite
             animal={pet.animal}
+            identity={pet}
             mood={mood}
             size={59}
             delay={index * 380}
@@ -144,8 +151,8 @@ export function ActivePetCard({
                 {pet.name}
               </Typography.Heading>
               {lead && (
-                <View accessible accessibilityLabel="Lead pet">
-                  <Crown size={14} strokeWidth={1.8} color={penPaint.crown} />
+                <View accessible accessibilityLabel={copy.lead}>
+                  <CompanionLeadIcon size={14} strokeWidth={1.8} color={penPaint.crown} />
                 </View>
               )}
             </View>
@@ -154,7 +161,7 @@ export function ActivePetCard({
                 className={`text-[11px] leading-4 font-bold ${badge.text}`}
                 numberOfLines={1}
               >
-                {badge.label}
+                {copy.moods[mood]}
               </Typography>
             </View>
           </View>
@@ -173,7 +180,7 @@ export function ActivePetCard({
         </View>
         <OpenPetCard pet={pet} onOpen={onOpen} />
       </Card>
-      {pettingLine && (
+      {hasSpeech && pettingLine && (
         <View className="absolute bottom-full left-3 z-20 w-[156px]" pointerEvents="none">
           <PetSpeechBubble above>{pettingLine}</PetSpeechBubble>
         </View>
@@ -183,6 +190,8 @@ export function ActivePetCard({
 }
 
 export function SleepingPet({ pet, onOpen }: PenCardActions) {
+  const penPaint = usePenPaint();
+  const { copy, hasSpeech } = useThemePack();
   return (
     <Card
       variant="transparent"
@@ -191,6 +200,7 @@ export function SleepingPet({ pet, onOpen }: PenCardActions) {
       <View className="z-10 opacity-75" pointerEvents="box-none">
         <PetSprite
           animal={pet.animal}
+          identity={pet}
           size={46}
           sleeping
           petting={{ id: pet.id, name: pet.name }}
@@ -203,8 +213,10 @@ export function SleepingPet({ pet, onOpen }: PenCardActions) {
         <Typography className="text-pen-sleep-ink text-[12px] leading-4">{pet.lifeArea}</Typography>
       </View>
       <View className="flex-row items-center gap-1.5 px-1" accessible={false}>
-        <Moon size={13} strokeWidth={1.8} color={penPaint.sleeping} />
-        <Typography className="text-pen-sleep-ink text-[12px] font-semibold">Zzz</Typography>
+        <CompanionRestIcon size={13} strokeWidth={1.8} color={penPaint.sleeping} />
+        <Typography className="text-pen-sleep-ink text-[12px] font-semibold">
+          {hasSpeech ? 'Zzz' : copy.hibernated}
+        </Typography>
       </View>
       <OpenPetCard pet={pet} onOpen={onOpen} />
     </Card>

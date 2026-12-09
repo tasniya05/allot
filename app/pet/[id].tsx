@@ -12,7 +12,7 @@ import {
   Typography,
   useThemeColor,
 } from 'heroui-native';
-import { BookOpen, Moon, Sun } from 'lucide-react-native';
+import { BookOpen, Sun } from 'lucide-react-native';
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { FlatList, Keyboard, ScrollView, View, type ScrollViewProps } from 'react-native';
 import { KeyboardAwareScrollView, KeyboardStickyView } from 'react-native-keyboard-controller';
@@ -25,16 +25,14 @@ import type { PetReaction } from '@/components/PetSprite';
 import { PetTasks } from '@/components/PetTasks';
 import { TaskFinishSheet } from '@/components/TaskFinishSheet';
 import { Screen } from '@/components/ui/Screen';
-import {
-  MAX_ACTIVE_PETS,
-  PET_LIMIT_MESSAGE,
-  type AllotData,
-  type CareLog,
-  type Pet,
-} from '@/lib/allotStore';
+import { MAX_ACTIVE_PETS, type AllotData, type CareLog, type Pet } from '@/lib/allotStore';
 import { findPetAboveLead, getLogsThisWeek, getMood, getShares } from '@/lib/care';
 import { usePenSession } from '@/lib/penSession';
-import { penPaint } from '@/lib/penTheme';
+import { usePenPaint } from '@/lib/penTheme';
+import { useThemePack } from '@/lib/themes/useThemePack';
+import { formatWeightUnit, companionLimitMessage } from '@/lib/themes';
+import { ChangeIconDialog } from '@/components/ChangeIconDialog';
+import { CompanionRestIcon } from '@/components/CompanionMarks';
 import {
   addTask,
   finishTask,
@@ -54,6 +52,7 @@ function renderPetScrollComponent(props: ScrollViewProps) {
 }
 
 export default function PetScreen() {
+  const { copy } = useThemePack();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { state, data, retry, saveDisplayedPen } = usePenSession();
   const [background, foreground] = useThemeColor(['background', 'foreground']);
@@ -65,7 +64,7 @@ export default function PetScreen() {
     <Screen>
       <Stack.Screen
         options={{
-          title: 'Pet',
+          title: pet?.name ?? `${copy.companion[0].toUpperCase()}${copy.companion.slice(1)}`,
           headerStyle: { backgroundColor: background },
           headerTintColor: foreground,
           headerShadowVisible: false,
@@ -73,7 +72,7 @@ export default function PetScreen() {
           headerRight: ({ canGoBack }) =>
             canGoBack ? null : (
               <Button size="sm" variant="ghost" onPress={returnToPen}>
-                <Button.Label>Pen</Button.Label>
+                <Button.Label>Home</Button.Label>
               </Button>
             ),
         }}
@@ -102,9 +101,9 @@ export default function PetScreen() {
           <PetDetail key={pet.id} data={data} pet={pet} now={state.date} save={saveDisplayedPen} />
         ) : (
           <View className="items-center gap-3 px-5 pt-6">
-            <Typography>This pet isn’t in the pen.</Typography>
+            <Typography>This {copy.companion} couldn’t be found.</Typography>
             <Button onPress={returnToPen}>
-              <Button.Label>Back to the pen</Button.Label>
+              <Button.Label>Back to Home</Button.Label>
             </Button>
           </View>
         ))}
@@ -123,6 +122,9 @@ function PetDetail({
   now: Date;
   save: (data: AllotData) => Promise<void>;
 }) {
+  const penPaint = usePenPaint();
+  const { id: theme, copy } = useThemePack();
+  const [iconOpen, setIconOpen] = useState(false);
   const navigation = useNavigation();
   const { bottom: bottomInset } = useSafeAreaInsets();
   const reducedMotion = useReducedMotion();
@@ -286,15 +288,19 @@ function PetDetail({
     const pets = data.pets.map((entry): Pet =>
       entry.id === pet.id ? { ...entry, status: 'hibernating', isLead: false } : entry,
     );
-    void update({ ...data, pets }, 'Couldn’t tuck your pet in. Try again.', () => {
-      setConfirmNap(false);
-      if (navigation.isFocused()) returnToPen();
-    });
+    void update(
+      { ...data, pets },
+      `Couldn’t ${copy.hibernate.toLowerCase()} ${pet.name}. Try again.`,
+      () => {
+        setConfirmNap(false);
+        if (navigation.isFocused()) returnToPen();
+      },
+    );
   }
 
   function wake() {
     if (data.pets.filter((entry) => entry.status === 'active').length >= MAX_ACTIVE_PETS) {
-      showError(PET_LIMIT_MESSAGE);
+      showError(companionLimitMessage(copy));
       return;
     }
     const pets = data.pets.map((entry): Pet =>
@@ -302,11 +308,11 @@ function PetDetail({
     );
     if (findPetAboveLead(pets)) {
       showError(
-        `${pet.name} has more paws than your lead. Adjust your lead’s paws before waking ${pet.name}.`,
+        `${pet.name} has more ${formatWeightUnit(copy.weightUnit, 2)} than your ${copy.lead.toLowerCase()}. Adjust shares before resuming care.`,
       );
       return;
     }
-    void update({ ...data, pets }, 'Couldn’t wake your pet. Try again.', () => {
+    void update({ ...data, pets }, 'Couldn’t resume care. Try again.', () => {
       setReaction({ kind: 'wake' });
       list.current?.scrollToOffset({ offset: 0, animated: !reducedMotion });
     });
@@ -353,6 +359,16 @@ function PetDetail({
                 onFeed={logPreset}
                 onCustom={openCustom}
               />
+              {theme === 'minimal' && (
+                <Button
+                  variant="outline"
+                  className="self-start"
+                  isDisabled={busy || editingCare}
+                  onPress={() => setIconOpen(true)}
+                >
+                  <Button.Label>Change icon</Button.Label>
+                </Button>
+              )}
               <PetTasks
                 name={pet.name}
                 open={openTasks}
@@ -387,7 +403,9 @@ function PetDetail({
             <View className="border-pen-line flex-row flex-wrap items-center gap-2.5 rounded-[17px] border px-3 py-2">
               <BookOpen size={18} strokeWidth={1.8} color={penPaint.outline} />
               <Typography className="text-muted min-w-[100px] flex-1 text-sm">
-                {sleeping ? 'No care logged before this nap.' : 'No care logged this week yet.'}
+                {sleeping && theme === 'pets'
+                  ? 'No care logged before this nap.'
+                  : 'No care logged this week yet.'}
               </Typography>
               {!sleeping && (
                 <Button
@@ -405,8 +423,8 @@ function PetDetail({
             <View className="mt-6">
               {sleeping ? (
                 <Button testID="wake-pet" size="lg" isDisabled={busy} onPress={wake}>
-                  <Sun size={19} strokeWidth={1.8} color={penPaint.cream} />
-                  <Button.Label>Wake up</Button.Label>
+                  <Sun size={19} strokeWidth={1.8} color={penPaint.onAccent} />
+                  <Button.Label>{copy.wake}</Button.Label>
                 </Button>
               ) : (
                 <Button
@@ -420,8 +438,8 @@ function PetDetail({
                     setConfirmNap(true);
                   }}
                 >
-                  <Moon size={18} strokeWidth={1.8} color={penPaint.sleeping} />
-                  <Button.Label>Hibernate</Button.Label>
+                  <CompanionRestIcon size={18} strokeWidth={1.8} color={penPaint.sleeping} />
+                  <Button.Label>{copy.hibernate}</Button.Label>
                 </Button>
               )}
             </View>
@@ -513,7 +531,7 @@ function PetDetail({
                         isDisabled={busy}
                         onPress={submitCare}
                       >
-                        {busy && <Spinner size="sm" color={penPaint.cream} />}
+                        {busy && <Spinner size="sm" color={penPaint.onAccent} />}
                         <Button.Label>Log care</Button.Label>
                       </Button>
                     </View>
@@ -549,6 +567,24 @@ function PetDetail({
             </KeyboardStickyView>
           )}
       </View>
+      {iconOpen && (
+        <ChangeIconDialog
+          pet={pet}
+          onSave={(icon) =>
+            save({
+              ...data,
+              pets: data.pets.map((entry) => (entry.id === pet.id ? { ...entry, icon } : entry)),
+              nextWeekPlan: data.nextWeekPlan && {
+                ...data.nextWeekPlan,
+                pets: data.nextWeekPlan.pets.map((entry) =>
+                  entry.id === pet.id ? { ...entry, icon } : entry,
+                ),
+              },
+            })
+          }
+          onClose={() => setIconOpen(false)}
+        />
+      )}
       <TaskFinishSheet
         task={taskToFinish}
         logged={taskToFinish ? getTaskTime(taskToFinish.id, data.careLogs) : 0}
@@ -572,13 +608,20 @@ function PetDetail({
         <Dialog.Portal>
           <Dialog.Overlay />
           <Dialog.Content className="bg-pen-paper gap-3 rounded-[26px]">
-            <Dialog.Title>Tuck {pet.name} in for a nap?</Dialog.Title>
+            <Dialog.Title>
+              {theme === 'pets'
+                ? `Tuck ${pet.name} in for a nap?`
+                : `${copy.hibernate}: ${pet.name}?`}
+            </Dialog.Title>
             <Dialog.Description>
-              Its share goes to your other pets, and it’ll wake up right where it left off.
+              {theme === 'pets'
+                ? 'Its share goes to your other pets, and it’ll wake up right where it left off.'
+                : 'Its share goes to your other active areas until you resume care.'}
             </Dialog.Description>
             {pet.isLead && (
               <Typography className="text-pen-rose-ink text-sm font-semibold">
-                {pet.name} is your lead. Tucking them in means no lead this week.
+                {pet.name} is your {copy.lead.toLowerCase()}. This will clear that choice for the
+                week.
               </Typography>
             )}
             {!!error && confirmNap && (
@@ -598,8 +641,8 @@ function PetDetail({
                 <Button.Label>Cancel</Button.Label>
               </Button>
               <Button testID="confirm-hibernate" isDisabled={busy} onPress={hibernate}>
-                {busy && <Spinner size="sm" color={penPaint.cream} />}
-                <Button.Label>Hibernate</Button.Label>
+                {busy && <Spinner size="sm" color={penPaint.onAccent} />}
+                <Button.Label>{copy.hibernate}</Button.Label>
               </Button>
             </View>
           </Dialog.Content>
