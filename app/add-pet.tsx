@@ -2,7 +2,9 @@ import * as Haptics from 'expo-haptics';
 import { Redirect, Stack, router, useNavigation } from 'expo-router';
 import { Button, Skeleton, Spinner, Typography, useThemeColor } from 'heroui-native';
 import { useRef, useState } from 'react';
-import { Keyboard, KeyboardAvoidingView, Platform, ScrollView, View } from 'react-native';
+import { Keyboard, View } from 'react-native';
+import { KeyboardAwareScrollView, KeyboardStickyView } from 'react-native-keyboard-controller';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { PetFormFields } from '@/components/PetFormFields';
 import { PetSharePreview } from '@/components/PetSharePreview';
@@ -14,6 +16,8 @@ import { usePenSession } from '@/lib/penSession';
 
 export default function AddPetScreen() {
   const navigation = useNavigation();
+  const { bottom: bottomInset } = useSafeAreaInsets();
+  const [footerHeight, setFooterHeight] = useState(0);
   const [background, foreground] = useThemeColor(['background', 'foreground']);
   const { state, data, retry, saveDisplayedPen, setNewPetId } = usePenSession();
   const [name, setName] = useState('');
@@ -81,56 +85,57 @@ export default function AddPetScreen() {
             ),
         }}
       />
-      <KeyboardAvoidingView
-        style={{ flex: 1 }}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      >
-        <View className="mx-auto w-full max-w-[460px] flex-1 px-5 pb-4">
-          {state.status === 'loading' && (
-            <View className="gap-5 pt-5" accessibilityLabel="Loading the pen">
-              <Skeleton className="h-16 rounded-[16px]" />
-              <Skeleton className="h-20 rounded-[16px]" />
-              <Skeleton className="h-16 rounded-[16px]" />
-            </View>
-          )}
-          {state.status === 'error' && (
-            <View className="items-center gap-3 pt-6">
-              <Typography>Couldn’t load your pen.</Typography>
-              <Button onPress={retry}>
-                <Button.Label>Try again</Button.Label>
-              </Button>
-            </View>
-          )}
-          {data && full && (
-            <View className="gap-3 pt-6">
-              <Typography className="text-muted">{PET_LIMIT_MESSAGE}</Typography>
-              <Button onPress={() => router.dismissTo('/')}>
-                <Button.Label>Back to the pen</Button.Label>
-              </Button>
-            </View>
-          )}
-          {data && !full && (
-            <>
-              <ScrollView
-                className="flex-1"
-                keyboardShouldPersistTaps="handled"
-                keyboardDismissMode="on-drag"
+      <View className="mx-auto w-full max-w-[460px] flex-1 px-5">
+        {state.status === 'loading' && (
+          <View className="gap-5 pt-5" accessibilityLabel="Loading the pen">
+            <Skeleton className="h-16 rounded-[16px]" />
+            <Skeleton className="h-20 rounded-[16px]" />
+            <Skeleton className="h-16 rounded-[16px]" />
+          </View>
+        )}
+        {state.status === 'error' && (
+          <View className="items-center gap-3 pt-6">
+            <Typography>Couldn’t load your pen.</Typography>
+            <Button onPress={retry}>
+              <Button.Label>Try again</Button.Label>
+            </Button>
+          </View>
+        )}
+        {data && full && (
+          <View className="gap-3 pt-6">
+            <Typography className="text-muted">{PET_LIMIT_MESSAGE}</Typography>
+            <Button onPress={() => router.dismissTo('/')}>
+              <Button.Label>Back to the pen</Button.Label>
+            </Button>
+          </View>
+        )}
+        {data && !full && (
+          <>
+            <KeyboardAwareScrollView
+              style={{ flex: 1 }}
+              bottomOffset={footerHeight + 24}
+              keyboardShouldPersistTaps="handled"
+              keyboardDismissMode="on-drag"
+            >
+              <View className="gap-5 pt-4 pb-4">
+                <PetFormFields
+                  name={name}
+                  animal={animal}
+                  lifeArea={lifeArea}
+                  onNameChange={setName}
+                  onAnimalChange={setAnimal}
+                  onLifeAreaChange={setLifeArea}
+                  showErrors={showErrors}
+                  disabled={saving}
+                />
+                <PetSharePreview data={data} draft={draft} />
+              </View>
+            </KeyboardAwareScrollView>
+            <KeyboardStickyView offset={{ opened: bottomInset }}>
+              <View
+                className="bg-background gap-2 pt-3 pb-4"
+                onLayout={({ nativeEvent }) => setFooterHeight(nativeEvent.layout.height)}
               >
-                <View className="gap-5 pt-4 pb-4">
-                  <PetFormFields
-                    name={name}
-                    animal={animal}
-                    lifeArea={lifeArea}
-                    onNameChange={setName}
-                    onAnimalChange={setAnimal}
-                    onLifeAreaChange={setLifeArea}
-                    showErrors={showErrors}
-                    disabled={saving}
-                  />
-                  <PetSharePreview data={data} draft={draft} />
-                </View>
-              </ScrollView>
-              <View className="gap-2 pt-3">
                 {failed && (
                   <Typography className="text-danger" accessibilityRole="alert">
                     Couldn’t save your pet. Try again.
@@ -143,10 +148,10 @@ export default function AddPetScreen() {
                   </Button.Label>
                 </Button>
               </View>
-            </>
-          )}
-        </View>
-      </KeyboardAvoidingView>
+            </KeyboardStickyView>
+          </>
+        )}
+      </View>
     </Screen>
   );
 }

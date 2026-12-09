@@ -2,16 +2,10 @@ import * as Haptics from 'expo-haptics';
 import { Button, Spinner, Typography } from 'heroui-native';
 import { ArrowRight, PawPrint } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
-import {
-  BackHandler,
-  Keyboard,
-  KeyboardAvoidingView,
-  Platform,
-  ScrollView,
-  View,
-  useWindowDimensions,
-} from 'react-native';
+import { BackHandler, Keyboard, Platform, View, useWindowDimensions } from 'react-native';
+import { KeyboardAwareScrollView, KeyboardStickyView } from 'react-native-keyboard-controller';
 import Animated, { FadeIn } from 'react-native-reanimated';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { PetFormFields } from '@/components/PetFormFields';
 import { PetSprite } from '@/components/PetSprite';
@@ -73,6 +67,8 @@ function Welcome() {
 }
 
 export function AllotSetup({ onComplete }: { onComplete: (data: AllotData) => Promise<void> }) {
+  const { bottom: bottomInset } = useSafeAreaInsets();
+  const [footerHeight, setFooterHeight] = useState(0);
   const [stage, setStage] = useState<Stage>('welcome');
   const [hours, setHours] = useState(DEFAULT_WEEKLY_HOURS);
   const [pets, setPets] = useState<Pet[]>([]);
@@ -144,82 +140,84 @@ export function AllotSetup({ onComplete }: { onComplete: (data: AllotData) => Pr
   const step = stage === 'welcome' ? 1 : stage === 'hours' ? 2 : 3;
 
   return (
-    <KeyboardAvoidingView
-      style={{ flex: 1 }}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-    >
-      <View className="mx-auto w-full max-w-[460px] flex-1 px-5 pt-6 pb-4">
-        <View
-          className="mb-3 flex-row items-center justify-center gap-1.5"
-          accessible
-          accessibilityLabel={`Step ${step} of 3`}
-        >
-          {[1, 2, 3].map((position) => (
-            <View
-              key={position}
-              className={`h-1.5 rounded-full ${position === step ? 'bg-accent w-8' : position < step ? 'bg-pen-rose w-4' : 'bg-pen-line w-4'}`}
+    <View className="mx-auto w-full max-w-[460px] flex-1 px-5 pt-6">
+      <View
+        className="mb-3 flex-row items-center justify-center gap-1.5"
+        accessible
+        accessibilityLabel={`Step ${step} of 3`}
+      >
+        {[1, 2, 3].map((position) => (
+          <View
+            key={position}
+            className={`h-1.5 rounded-full ${position === step ? 'bg-accent w-8' : position < step ? 'bg-pen-rose w-4' : 'bg-pen-line w-4'}`}
+          />
+        ))}
+      </View>
+      <KeyboardAwareScrollView
+        key={stage}
+        style={{ flex: 1 }}
+        bottomOffset={footerHeight + 24}
+        contentContainerStyle={{ flexGrow: 1 }}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
+      >
+        {stage === 'welcome' && <Welcome />}
+        {stage === 'hours' && (
+          <View className="flex-1 justify-center gap-6 py-6">
+            <Typography.Heading className={titleClass}>
+              How many hours a week do you REALLY have for the things you care about?
+            </Typography.Heading>
+            <WeeklyHoursStepper hours={hours} onChange={setHours} />
+            <Typography className="text-muted text-center text-sm">
+              Be realistic. You can change this later.
+            </Typography>
+          </View>
+        )}
+        {stage === 'pet' && (
+          <View className="gap-5 pt-5 pb-3">
+            <Typography.Heading className={titleClass}>
+              {pets.length ? 'Add another pet' : 'Meet your first pet'}
+            </Typography.Heading>
+            <PetFormFields
+              name={name}
+              animal={animal}
+              lifeArea={lifeArea}
+              onNameChange={setName}
+              onAnimalChange={setAnimal}
+              onLifeAreaChange={setLifeArea}
+              showErrors={showErrors}
             />
-          ))}
-        </View>
-        <ScrollView
-          key={stage}
-          className="flex-1"
-          contentContainerStyle={{ flexGrow: 1 }}
-          keyboardShouldPersistTaps="handled"
+          </View>
+        )}
+        {stage === 'review' && (
+          <View className="gap-4 pt-5 pb-3">
+            <Typography.Heading className={titleClass}>Your pen</Typography.Heading>
+            <View className="gap-2">
+              {pets.map((pet, index) => (
+                <Animated.View
+                  key={pet.id}
+                  entering={index === pets.length - 1 ? FadeIn.duration(180) : undefined}
+                  className="border-pen-line bg-pen-paper flex-row items-center gap-3 rounded-[19px] border px-3 py-1.5"
+                >
+                  <PetSprite animal={pet.animal} size={51} />
+                  <View className="min-w-0 flex-1">
+                    <Typography className="text-base font-bold">{pet.name}</Typography>
+                    <Typography className="text-muted text-sm">{pet.lifeArea}</Typography>
+                  </View>
+                </Animated.View>
+              ))}
+            </View>
+            <Typography className="text-muted text-sm">
+              {pets.length} of {MAX_ACTIVE_PETS} pets
+            </Typography>
+          </View>
+        )}
+      </KeyboardAwareScrollView>
+      <KeyboardStickyView offset={{ opened: bottomInset }}>
+        <View
+          className="bg-background gap-2 pt-3 pb-4"
+          onLayout={({ nativeEvent }) => setFooterHeight(nativeEvent.layout.height)}
         >
-          {stage === 'welcome' && <Welcome />}
-          {stage === 'hours' && (
-            <View className="flex-1 justify-center gap-6 py-6">
-              <Typography.Heading className={titleClass}>
-                How many hours a week do you REALLY have for the things you care about?
-              </Typography.Heading>
-              <WeeklyHoursStepper hours={hours} onChange={setHours} />
-              <Typography className="text-muted text-center text-sm">
-                Be realistic. You can change this later.
-              </Typography>
-            </View>
-          )}
-          {stage === 'pet' && (
-            <View className="gap-5 pt-5 pb-3">
-              <Typography.Heading className={titleClass}>
-                {pets.length ? 'Add another pet' : 'Meet your first pet'}
-              </Typography.Heading>
-              <PetFormFields
-                name={name}
-                animal={animal}
-                lifeArea={lifeArea}
-                onNameChange={setName}
-                onAnimalChange={setAnimal}
-                onLifeAreaChange={setLifeArea}
-                showErrors={showErrors}
-              />
-            </View>
-          )}
-          {stage === 'review' && (
-            <View className="gap-4 pt-5 pb-3">
-              <Typography.Heading className={titleClass}>Your pen</Typography.Heading>
-              <View className="gap-2">
-                {pets.map((pet, index) => (
-                  <Animated.View
-                    key={pet.id}
-                    entering={index === pets.length - 1 ? FadeIn.duration(180) : undefined}
-                    className="border-pen-line bg-pen-paper flex-row items-center gap-3 rounded-[19px] border px-3 py-1.5"
-                  >
-                    <PetSprite animal={pet.animal} size={51} />
-                    <View className="min-w-0 flex-1">
-                      <Typography className="text-base font-bold">{pet.name}</Typography>
-                      <Typography className="text-muted text-sm">{pet.lifeArea}</Typography>
-                    </View>
-                  </Animated.View>
-                ))}
-              </View>
-              <Typography className="text-muted text-sm">
-                {pets.length} of {MAX_ACTIVE_PETS} pets
-              </Typography>
-            </View>
-          )}
-        </ScrollView>
-        <View className="gap-2 pt-3">
           {stage === 'review' && failed && (
             <Typography className="text-danger" accessibilityRole="alert">
               Couldn’t save your setup. Try again.
@@ -271,7 +269,7 @@ export function AllotSetup({ onComplete }: { onComplete: (data: AllotData) => Pr
             </>
           )}
         </View>
-      </View>
-    </KeyboardAvoidingView>
+      </KeyboardStickyView>
+    </View>
   );
 }
