@@ -16,9 +16,9 @@ export function getWeekSummary(
     actualByPet.set(log.petId, (actualByPet.get(log.petId) ?? 0) + log.minutes);
   }
   const entries = pets
-    .filter((pet) => Object.hasOwn(record.plannedMinutes, pet.id))
+    .filter((pet) => actualByPet.has(pet.id) || Object.hasOwn(record.plannedMinutes, pet.id))
     .map((pet) => {
-      const planned = record.plannedMinutes[pet.id];
+      const planned = record.plannedMinutes[pet.id] ?? 0;
       const given = actualByPet.get(pet.id) ?? 0;
       return { pet, planned, given };
     });

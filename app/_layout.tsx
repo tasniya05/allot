@@ -78,6 +78,7 @@ function ThemedStack() {
         <Stack.Screen name="(tabs)" options={{ title: 'Home', headerShown: false }} />
         <Stack.Screen name="add-pet" />
         <Stack.Screen name="settings" options={{ title: 'Settings' }} />
+        <Stack.Screen name="time-log" options={{ title: 'Time log' }} />
         <Stack.Screen name="adjust-shares" options={{ title: 'Adjust shares' }} />
         <Stack.Screen name="history" options={{ title: 'History' }} />
         <Stack.Screen name="pet/[id]" />

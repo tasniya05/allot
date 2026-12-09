@@ -1,7 +1,14 @@
 import * as Haptics from 'expo-haptics';
 import { Button, Dialog, ListGroup, Separator, Spinner, Typography } from 'heroui-native';
 import { router } from 'expo-router';
-import { CalendarDays, ChevronRight, Clock3, FlaskConical, Palette } from 'lucide-react-native';
+import {
+  CalendarDays,
+  ChevronRight,
+  Clock3,
+  FlaskConical,
+  ListChecks,
+  Palette,
+} from 'lucide-react-native';
 import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 
@@ -118,6 +125,13 @@ export function PenSettings({
           label="Adjust shares"
           icon={<CompanionWeightIcon size={17} strokeWidth={1.8} color={penPaint.outline} />}
           onPress={() => router.push('/adjust-shares')}
+        />
+      </SettingsSection>
+      <SettingsSection title="Time log">
+        <SettingsRow
+          label="View and edit time"
+          icon={<ListChecks size={17} strokeWidth={1.8} color={penPaint.outline} />}
+          onPress={() => router.push('/time-log')}
         />
       </SettingsSection>
       <SettingsSection title="Demo">

@@ -1,5 +1,6 @@
 import type { AllotData, Animal, PetIdentity, WeekRecord } from './allotStore';
-import { getLogsThisWeek, getPlannedLeadIds, getWeekEnd } from './care';
+import { getPlannedLeadIds, getWeekEnd } from './care';
+import { getCareLogWeeks } from './careLogs';
 import { getDisplayName } from './themes';
 import { TASK_SIZE_MINUTES, type Task, type TaskSize } from './tasks';
 
@@ -16,7 +17,7 @@ export interface HistoryPet {
 
 export interface HistoryWeek {
   weekStartDate: string;
-  weeklyHours: number;
+  weeklyHours: number | null;
   isCurrent: boolean;
   leadPets: HistoryPet[];
   pets: HistoryPet[];
@@ -58,12 +59,16 @@ export function recordHistoryNames(
 }
 
 export function getWeekHistory(data: AllotData): HistoryWeek[] {
-  const records = [...data.weekRecords].sort((a, b) =>
-    b.weekStartDate.localeCompare(a.weekStartDate),
+  const logWeeks = new Map(getCareLogWeeks(data).map((week) => [week.weekStartDate, week]));
+  const plans = new Map(data.weekRecords.map((record) => [record.weekStartDate, record]));
+  const weekStarts = [...new Set([...plans.keys(), ...logWeeks.keys()])].sort((a, b) =>
+    b.localeCompare(a),
   );
   const knownPets = new Map(data.pets.map((pet) => [pet.id, pet] as const));
   const knownDetails = new Map<string, PetIdentity>();
-  for (const record of records) {
+  for (const week of weekStarts) {
+    const record = plans.get(week);
+    if (!record) continue;
     for (const [id, details] of Object.entries(record.petDetails ?? {})) {
       if (!knownDetails.has(id)) knownDetails.set(id, details);
     }
@@ -73,15 +78,18 @@ export function getWeekHistory(data: AllotData): HistoryWeek[] {
     if (log.petName) knownNames.set(log.petId, log.petName);
   }
 
-  return records.map((record) => {
+  return weekStarts.map((weekStartDate) => {
+    const record = plans.get(weekStartDate);
+    const planned = record?.plannedMinutes ?? {};
+    const logs = logWeeks.get(weekStartDate);
     const totals = new Map<string, number>();
     const names = new Map<string, string>();
-    for (const log of getLogsThisWeek(data.careLogs, record.weekStartDate, record.weekEndDate)) {
+    for (const log of logs?.data ?? []) {
       totals.set(log.petId, (totals.get(log.petId) ?? 0) + log.minutes);
       if (log.petName) names.set(log.petId, log.petName);
     }
-    const start = new Date(record.weekStartDate);
-    const end = getWeekEnd(start, record.weekEndDate);
+    const start = new Date(weekStartDate);
+    const end = getWeekEnd(start, logs?.weekEndDate ?? record?.weekEndDate);
     const finishedTasks = data.tasks
       .filter(({ done, doneAt }) => {
         if (!done || !doneAt) return false;
@@ -90,16 +98,16 @@ export function getWeekHistory(data: AllotData): HistoryWeek[] {
       })
       .sort((a, b) => (b.doneAt ?? '').localeCompare(a.doneAt ?? ''));
     const ids = new Set([
-      ...Object.keys(record.plannedMinutes),
+      ...Object.keys(planned),
       ...totals.keys(),
       ...finishedTasks.map(({ petId }) => petId),
     ]);
-    const leadIds = new Set(getPlannedLeadIds(record.plannedMinutes));
+    const leadIds = new Set(getPlannedLeadIds(planned));
     const pets = Array.from(ids, (petId): HistoryPet => {
-      const snapshot = record.petDetails?.[petId];
+      const snapshot = record?.petDetails?.[petId];
       const livePet = knownPets.get(petId);
       const details = snapshot ?? livePet ?? knownDetails.get(petId);
-      const plannedMinutes = record.plannedMinutes[petId] ?? 0;
+      const plannedMinutes = planned[petId] ?? 0;
       const theme = data.settings.companionTheme;
       const name =
         theme === 'pets'
@@ -122,13 +130,13 @@ export function getWeekHistory(data: AllotData): HistoryWeek[] {
         lifeArea: details?.lifeArea,
         plannedMinutes,
         actualMinutes: totals.get(petId) ?? 0,
-        napping: Object.hasOwn(record.plannedMinutes, petId) && plannedMinutes === 0,
+        napping: Object.hasOwn(planned, petId) && plannedMinutes === 0,
       };
     });
     return {
-      weekStartDate: record.weekStartDate,
-      weeklyHours: record.weeklyHours,
-      isCurrent: record.weekStartDate === data.settings.weekStartDate,
+      weekStartDate,
+      weeklyHours: record?.weeklyHours ?? null,
+      isCurrent: weekStartDate === data.settings.weekStartDate,
       leadPets: pets.filter(({ petId }) => leadIds.has(petId)),
       pets,
       actualMinutes: pets.reduce((total, pet) => total + pet.actualMinutes, 0),

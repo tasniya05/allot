@@ -44,6 +44,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     plugins: [
       'expo-router',
       'expo-asset',
+      '@react-native-community/datetimepicker',
       [
         'expo-build-properties',
         {

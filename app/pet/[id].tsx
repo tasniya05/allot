@@ -19,6 +19,7 @@ import { KeyboardAwareScrollView, KeyboardStickyView } from 'react-native-keyboa
 import { useReducedMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { CareLogEditor, type CareLogSelection } from '@/components/CareLogEditor';
 import { CareLogRow } from '@/components/CareLogRow';
 import {
   CompanionRemovalActions,
@@ -33,6 +34,7 @@ import { TaskFinishSheet } from '@/components/TaskFinishSheet';
 import { Screen } from '@/components/ui/Screen';
 import { MAX_ACTIVE_PETS, type AllotData, type CareLog, type Pet } from '@/lib/allotStore';
 import { getLeads, getLogsThisWeek, getMood, getShares } from '@/lib/care';
+import { deleteCareLog } from '@/lib/careLogs';
 import { usePenSession } from '@/lib/penSession';
 import { usePenPaint } from '@/lib/penTheme';
 import { useThemePack } from '@/lib/themes/useThemePack';
@@ -144,6 +146,7 @@ function PetDetail({
   const [confirmNap, setConfirmNap] = useState(false);
   const [removal, setRemoval] = useState<RemovalAction | 'farewell' | null>(null);
   const [taskToFinish, setTaskToFinish] = useState<Task | null>(null);
+  const [logSelection, setLogSelection] = useState<CareLogSelection | null>(null);
   const [careEntry, setCareEntry] = useState<{ minutes: number | null; taskId?: string } | null>(
     null,
   );
@@ -285,13 +288,11 @@ function PetDetail({
   }
 
   function removeLog(id: string) {
-    void update(
-      { ...data, careLogs: data.careLogs.filter((log) => log.id !== id) },
-      'Couldn’t remove that log. Try again.',
-      () => {
-        setUndo((current) => (current?.id === id ? null : current));
-      },
-    );
+    const result = deleteCareLog(data, id);
+    if (!result.data) return showError(result.error);
+    void update(result.data, 'Couldn’t remove that log. Try again.', () => {
+      setUndo((current) => (current?.id === id ? null : current));
+    });
   }
 
   function requestRemoval(action: RemovalAction) {
@@ -436,7 +437,8 @@ function PetDetail({
                 }
                 busy={busy || editingCare}
                 isNew={item.id === newLogId}
-                onDelete={() => removeLog(item.id)}
+                onPress={() => setLogSelection({ log: item })}
+                onDelete={() => setLogSelection({ log: item, confirmDelete: true })}
               />
             )}
             ListEmptyComponent={
@@ -635,6 +637,7 @@ function PetDetail({
           onRemove={requestRemoval}
         />
       )}
+      <CareLogEditor selection={logSelection} onClose={() => setLogSelection(null)} />
       <TaskFinishSheet
         task={taskToFinish}
         logged={taskToFinish ? getTaskTime(taskToFinish.id, data.careLogs) : 0}

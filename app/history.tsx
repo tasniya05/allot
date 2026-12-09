@@ -318,7 +318,9 @@ function WeekCard({
     start,
   );
   const title = `Week of ${dateLabel}`;
-  const total = `${formatMinutes(week.actualMinutes)} of ${formatMinutes(week.weeklyHours * 60)}`;
+  const actual = formatMinutes(week.actualMinutes);
+  const total =
+    week.weeklyHours === null ? actual : `${actual} of ${formatMinutes(week.weeklyHours * 60)}`;
   const Chevron = open ? ChevronUp : ChevronDown;
   const names = new Map(week.pets.map((pet) => [pet.petId, pet.name]));
   const maxPlanned = Math.max(0, ...week.pets.map((pet) => pet.plannedMinutes));

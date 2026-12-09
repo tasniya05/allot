@@ -61,7 +61,11 @@ function pen(overrides: Partial<AllotData> = {}): AllotData {
 describe('getWeekHistory', () => {
   test('derives co-leads from the saved plan rather than current paws or logged time', () => {
     const data = pen({ weekRecords: [record(0, { pip: 360, sol: 360, bao: 180, leo: 0 })] });
-    expect(getWeekHistory(data)[0].leadPets.map(({ petId }) => petId)).toEqual(['pip', 'sol']);
+    expect(
+      getWeekHistory(data)
+        .find((week) => week.weekStartDate === previous)
+        ?.leadPets.map(({ petId }) => petId),
+    ).toEqual(['pip', 'sol']);
   });
   test('orders records newest first, labels the current week, and uses half-open local weeks', () => {
     const data = pen({
