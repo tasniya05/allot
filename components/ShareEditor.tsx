@@ -1,5 +1,5 @@
 import * as Haptics from 'expo-haptics';
-import { Button, Label, Radio, RadioGroup, Spinner, Typography } from 'heroui-native';
+import { Button, Spinner, Typography } from 'heroui-native';
 import { CompanionLeadIcon, CompanionWeightIcon } from './CompanionMarks';
 import { useRef, useState } from 'react';
 import { ScrollView, View } from 'react-native';
@@ -7,34 +7,17 @@ import { ScrollView, View } from 'react-native';
 import { PetSprite } from '@/components/PetSprite';
 import type { AllotData, Pet } from '@/lib/allotStore';
 import {
-  chooseLead,
-  findPetAboveLead,
+  getLeads,
   formatMinutes,
   getSharePercent,
   getShares,
   PAW_WEIGHTS,
-  setNoLead,
   type PawWeight,
 } from '@/lib/care';
 import { usePenPaint } from '@/lib/penTheme';
 import { formatWeightUnit } from '@/lib/themes';
 import { useThemePack } from '@/lib/themes/useThemePack';
-import type { ThemePack } from '@/lib/themes/types';
 import { useAnimatedShare } from '@/lib/shareMotion';
-
-const NO_LEAD = 'no-lead';
-
-export function getLeadChangeNotes(before: Pet[], after: Pet[], copy: ThemePack['copy']) {
-  const lead = after.find((pet) => pet.isLead);
-  if (!lead) return [];
-  return after.flatMap((pet, index) =>
-    pet.weight < before[index].weight
-      ? [
-          `${pet.name} lowered to ${pet.weight} ${formatWeightUnit(copy.weightUnit, pet.weight)} because ${lead.name} is now your ${copy.lead.toLowerCase()}.`,
-        ]
-      : [],
-  );
-}
 
 function ShareAmount({ minutes, weeklyHours }: { minutes: number; weeklyHours: number }) {
   const shown = useAnimatedShare(minutes);
@@ -112,18 +95,13 @@ export function ShareEditor({
   onSaved: () => void;
 }) {
   const penPaint = usePenPaint();
-  const [pets, setPets] = useState(() =>
-    data.pets.some((pet) => pet.isLead) ? data.pets : setNoLead(data.pets),
-  );
+  const [pets, setPets] = useState(data.pets);
   const [saving, setSaving] = useState(false);
   const [failed, setFailed] = useState(false);
   const savingRef = useRef(false);
   const weeklyHours = data.settings.weeklyHours;
   const hasActive = pets.some((pet) => pet.status === 'active');
-  const dirty = pets.some(
-    (pet, index) =>
-      pet.weight !== data.pets[index].weight || pet.isLead !== data.pets[index].isLead,
-  );
+  const dirty = pets.some((pet, index) => pet.weight !== data.pets[index].weight);
 
   async function save() {
     if (savingRef.current) return;
@@ -196,52 +174,22 @@ export function ShareEditorFields({
   disabled = false,
   onChange,
   onEmptyAction,
-  initialNotes = [],
-  showShareHeading = false,
 }: {
   pets: Pet[];
   weeklyHours: number;
   disabled?: boolean;
   onChange: (pets: Pet[]) => void;
   onEmptyAction?: () => void;
-  initialNotes?: string[];
-  showShareHeading?: boolean;
 }) {
   const penPaint = usePenPaint();
   const { copy } = useThemePack();
-  const leadLabel = copy.lead.toLowerCase();
-  const [notes, setNotes] = useState(initialNotes);
-  const [warning, setWarning] = useState<{ petId: string; message: string } | null>(null);
   const shares = getShares(pets, weeklyHours);
   const active = pets.filter((pet) => pet.status === 'active');
-  const lead = active.find((pet) => pet.isLead);
-
-  function changeLead(id: string) {
-    if (id === (lead?.id ?? NO_LEAD)) return;
-    const next = id === NO_LEAD ? setNoLead(pets) : chooseLead(pets, id);
-    setNotes(getLeadChangeNotes(pets, next, copy));
-    setWarning(null);
-    onChange(next);
-    void Haptics.selectionAsync();
-  }
+  const leads = new Set(getLeads(pets));
 
   function chooseWeight(pet: Pet, weight: PawWeight) {
-    setWarning(null);
-    if (!lead || pet.weight === weight) return;
-    const next = pets.map((item) => (item.id === pet.id ? { ...item, weight } : item));
-    const aboveLead = findPetAboveLead(next);
-    if (aboveLead) {
-      setWarning({
-        petId: pet.id,
-        message: pet.isLead
-          ? `Your ${leadLabel} needs at least as many ${formatWeightUnit(copy.weightUnit, 2)} as ${aboveLead.name}.`
-          : `That’s more than your ${leadLabel}. To give ${pet.name} a larger share, choose them first.`,
-      });
-      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-      return;
-    }
-    setNotes([]);
-    onChange(next);
+    if (pet.weight === weight) return;
+    onChange(pets.map((item) => (item.id === pet.id ? { ...item, weight } : item)));
     void Haptics.selectionAsync();
   }
 
@@ -249,32 +197,6 @@ export function ShareEditorFields({
     <>
       {active.length ? (
         <View className="gap-3 pb-3">
-          <RadioGroup
-            accessibilityLabel={`Choose ${leadLabel === 'priority' ? 'a priority' : 'a lead'}`}
-            isDisabled={disabled}
-            value={lead?.id ?? NO_LEAD}
-            onValueChange={changeLead}
-            className="bg-pen-paper border-pen-line gap-0 rounded-[22px] border px-4"
-          >
-            {[
-              ...active.map((pet) => ({ value: pet.id, label: pet.name })),
-              { value: NO_LEAD, label: `No ${leadLabel} this week (equal load)` },
-            ].map(({ value, label }, index) => (
-              <RadioGroup.Item
-                key={value}
-                value={value}
-                className={`min-h-12 flex-row-reverse items-center justify-between gap-3 py-2 ${index ? 'border-pen-line border-t' : ''}`}
-              >
-                <Radio className="border-muted rounded-full border" />
-                <Label className="flex-1 font-semibold">{label}</Label>
-              </RadioGroup.Item>
-            ))}
-          </RadioGroup>
-          {showShareHeading && (
-            <Typography.Heading type="h2" className="mt-2 text-lg font-bold">
-              Adjust shares
-            </Typography.Heading>
-          )}
           <View className="bg-pen-paper border-pen-line rounded-[22px] border px-4">
             {active.map((pet, index) => (
               <View
@@ -287,7 +209,7 @@ export function ShareEditorFields({
                   </View>
                   <View className="flex-1">
                     <Typography className="text-base font-bold">{pet.name}</Typography>
-                    {pet.isLead && (
+                    {leads.has(pet) && (
                       <View className="flex-row items-center gap-1">
                         <CompanionLeadIcon size={13} strokeWidth={1.8} color={penPaint.crown} />
                         <Typography className="text-muted text-xs font-semibold">
@@ -300,33 +222,17 @@ export function ShareEditorFields({
                 </View>
                 <PawPicker
                   pet={pet}
-                  disabled={disabled || !lead}
+                  disabled={disabled}
                   onChange={(weight) => chooseWeight(pet, weight)}
                 />
-                {warning?.petId === pet.id && (
-                  <Typography
-                    accessibilityRole="alert"
-                    className="bg-pen-rose-wash text-pen-rose-ink rounded-xl p-3 text-sm"
-                  >
-                    {warning.message}
-                  </Typography>
-                )}
               </View>
             ))}
           </View>
-          <View accessibilityLiveRegion="polite">
-            {!lead ? (
-              <Typography className="text-muted text-sm">
-                Everyone gets an equal share. Choose a {leadLabel} to customise.
-              </Typography>
-            ) : (
-              notes.map((note) => (
-                <Typography key={note} className="text-pen-rose-ink text-sm">
-                  {note}
-                </Typography>
-              ))
-            )}
-          </View>
+          {leads.size === 0 && (
+            <Typography accessibilityLiveRegion="polite" className="text-muted text-sm">
+              (equal load)
+            </Typography>
+          )}
         </View>
       ) : (
         <View className="items-center gap-3 py-6">

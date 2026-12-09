@@ -33,7 +33,8 @@ export function getWeekSummary(
     (entry) =>
       entry.given > 0 && entries.every((other) => entry === other || entry.given > other.given),
   );
-  const lead = pets.find((pet) => pet.id === record.leadPetId);
+  const [leadId, ...coLeadIds] = getPlannedLeadIds(record.plannedMinutes);
+  const lead = coLeadIds.length === 0 ? pets.find((pet) => pet.id === leadId) : undefined;
   return {
     entries,
     message:
@@ -81,50 +82,24 @@ export function getDayOfWeek(date: Date): number {
 export const PAW_WEIGHTS = [1, 2, 3, 4, 5] as const;
 export type PawWeight = (typeof PAW_WEIGHTS)[number];
 export const DEFAULT_PAW_WEIGHT: PawWeight = 2;
-const MAX_PAW_WEIGHT = 5;
 
-export function legacyPawWeight(isLead: boolean): PawWeight {
-  return isLead ? 4 : DEFAULT_PAW_WEIGHT;
+function getUnequalMaxima<T>(active: readonly T[], weight: (item: T) => number): T[] {
+  const max = Math.max(...active.map(weight));
+  const leaders = active.filter((item) => weight(item) === max);
+  return leaders.length < active.length ? leaders : [];
 }
 
-export function findPetAboveLead(pets: readonly Pet[]): Pet | undefined {
-  const lead = pets.find((pet) => pet.status === 'active' && pet.isLead);
-  return lead && pets.find((pet) => pet.status === 'active' && pet.weight > lead.weight);
-}
-
-export function chooseLead(pets: readonly Pet[], petId: string): Pet[] {
-  const lead = pets.find((pet) => pet.id === petId && pet.status === 'active');
-  if (!lead) return [...pets];
-  return pets.map((pet) => ({
-    ...pet,
-    isLead: pet.id === petId,
-    weight: pet.status === 'active' && pet.weight > lead.weight ? lead.weight : pet.weight,
-  }));
-}
-
-export function setNoLead(pets: readonly Pet[]): Pet[] {
-  return pets.map((pet) => ({
-    ...pet,
-    isLead: false,
-    weight: pet.status === 'active' ? DEFAULT_PAW_WEIGHT : pet.weight,
-  }));
-}
-
-export function withNewPet(pets: readonly Pet[], newPet: Pet): Pet[] {
-  // A one-paw lead can tie a new two-paw pet without changing the newcomer's default.
-  return [
-    ...pets.map((pet) =>
-      pet.isLead && pet.weight < newPet.weight ? { ...pet, weight: newPet.weight } : pet,
-    ),
-    newPet,
-  ];
-}
-
-export function promotePet(pets: readonly Pet[], petId: string, weight: PawWeight): Pet[] {
-  const promotedWeight = weight === MAX_PAW_WEIGHT ? weight : PAW_WEIGHTS[weight];
-  return pets.map((pet) =>
-    pet.id === petId ? { ...pet, isLead: true, weight: promotedWeight } : { ...pet, isLead: false },
+export function getLeads(pets: readonly Pet[]): Pet[] {
+  return getUnequalMaxima(
+    pets.filter((pet) => pet.status === 'active'),
+    (pet) => pet.weight,
   );
+}
+
+export function getPlannedLeadIds(plannedMinutes: WeekRecord['plannedMinutes']): string[] {
+  // A week's saved shares are proportional to the paw weights at the time.
+  const activeIds = Object.keys(plannedMinutes).filter((id) => plannedMinutes[id] > 0);
+  return getUnequalMaxima(activeIds, (id) => plannedMinutes[id]);
 }
 
 export function getSharePercent(minutes: number, weeklyHours: number): number {

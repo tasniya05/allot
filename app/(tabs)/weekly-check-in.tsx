@@ -10,10 +10,10 @@ import { CareComparisonBar } from '@/components/CareComparisonBar';
 import { CheckInCelebration } from '@/components/CheckInCelebration';
 import { CheckInDayDialog, checkInDayNotice } from '@/components/CheckInDayDialog';
 import { PetSprite } from '@/components/PetSprite';
-import { getLeadChangeNotes, ShareEditorFields } from '@/components/ShareEditor';
+import { ShareEditorFields } from '@/components/ShareEditor';
 import { Screen } from '@/components/ui/Screen';
 import { MAX_ACTIVE_PETS, type AllotData, type Pet } from '@/lib/allotStore';
-import { chooseLead, getWeekSummary, setNoLead } from '@/lib/care';
+import { getWeekSummary } from '@/lib/care';
 import { usePenSession } from '@/lib/penSession';
 import { usePenPaint } from '@/lib/penTheme';
 import { useThemePack } from '@/lib/themes/useThemePack';
@@ -149,11 +149,10 @@ function CheckInFlow({
   const headings = [
     'How did the week go?',
     theme === 'pets' ? 'Who’s napping?' : `Active ${copy.companions}`,
-    `${copy.lead} for next week`,
+    'Set shares',
   ];
   const [pets, setPets] = useState(() => checkInDraft(data, week));
   const [step, setStep] = useState(0);
-  const [notes, setNotes] = useState<string[]>([]);
   const [warning, setWarning] = useState('');
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -169,21 +168,13 @@ function CheckInFlow({
     }
     setPets(
       pets.map((entry): Pet =>
-        entry.id === pet.id
-          ? { ...entry, status: awake ? 'active' : 'hibernating', isLead: false }
-          : entry,
+        entry.id === pet.id ? { ...entry, status: awake ? 'active' : 'hibernating' } : entry,
       ),
     );
     void Haptics.selectionAsync();
   }
 
   function goToStep(next: number) {
-    if (next === 2) {
-      const lead = pets.find((pet) => pet.status === 'active' && pet.isLead);
-      const adjusted = lead ? chooseLead(pets, lead.id) : setNoLead(pets);
-      setNotes(getLeadChangeNotes(pets, adjusted, copy));
-      setPets(adjusted);
-    }
     setWarning('');
     setSaveError(false);
     setStep(next);
@@ -289,9 +280,7 @@ function CheckInFlow({
             pets={pets}
             weeklyHours={data.settings.weeklyHours}
             disabled={saving}
-            initialNotes={notes}
             onChange={setPets}
-            showShareHeading
           />
         </ScrollView>
       )}

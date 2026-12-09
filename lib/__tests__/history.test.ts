@@ -20,7 +20,6 @@ function record(day: number, plannedMinutes: WeekRecord['plannedMinutes']): Week
     weekStartDate: date(day).toISOString(),
     weeklyHours: 15,
     plannedMinutes,
-    leadPetId: 'pip',
     checkInDone: false,
   };
 }
@@ -60,6 +59,10 @@ function pen(overrides: Partial<AllotData> = {}): AllotData {
 }
 
 describe('getWeekHistory', () => {
+  test('derives co-leads from the saved plan rather than current paws or logged time', () => {
+    const data = pen({ weekRecords: [record(0, { pip: 360, sol: 360, bao: 180, leo: 0 })] });
+    expect(getWeekHistory(data)[0].leadPets.map(({ petId }) => petId)).toEqual(['pip', 'sol']);
+  });
   test('orders records newest first, labels the current week, and uses half-open local weeks', () => {
     const data = pen({
       tasks: [task('older'), task('newer', { doneAt: current }), task('open', { done: false })],
@@ -72,7 +75,8 @@ describe('getWeekHistory', () => {
       actualMinutes: 90,
     });
     expect(last).toMatchObject({ weekStartDate: previous, isCurrent: false, actualMinutes: 60 });
-    expect(last.leadPet).toMatchObject({ name: 'Pip', plannedMinutes: 60, actualMinutes: 60 });
+    expect(last.leadPets).toEqual([]);
+    expect(now.leadPets).toMatchObject([{ name: 'Sol', plannedMinutes: 780 }]);
     expect(last.pets.find(({ petId }) => petId === 'sol')).toMatchObject({
       napping: true,
       plannedMinutes: 0,
@@ -108,7 +112,7 @@ describe('getWeekHistory', () => {
     const data = pen();
     const captured = recordHistoryNames(data, data.weekRecords);
     const removed = recordHistoryNames({ ...captured, pets: [] }, captured.weekRecords);
-    expect(getWeekHistory(removed)[1].leadPet?.name).toBe('Pip');
+    expect(getWeekHistory(removed)[1].pets.find(({ petId }) => petId === 'pip')?.name).toBe('Pip');
     expect(removed.careLogs[0].petName).toBe('Pip');
     expect(data.careLogs[0].petName).toBeUndefined();
   });

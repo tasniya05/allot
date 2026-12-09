@@ -1,5 +1,5 @@
 import type { AllotData, Animal, PetIdentity, WeekRecord } from './allotStore';
-import { getLogsThisWeek, getWeekEnd } from './care';
+import { getLogsThisWeek, getPlannedLeadIds, getWeekEnd } from './care';
 import { TASK_SIZE_MINUTES, type Task, type TaskSize } from './tasks';
 
 export interface HistoryPet {
@@ -17,7 +17,7 @@ export interface HistoryWeek {
   weekStartDate: string;
   weeklyHours: number;
   isCurrent: boolean;
-  leadPet: HistoryPet | null;
+  leadPets: HistoryPet[];
   pets: HistoryPet[];
   actualMinutes: number;
   finishedTasks: Task[];
@@ -92,7 +92,7 @@ export function getWeekHistory(data: AllotData): HistoryWeek[] {
       ...totals.keys(),
       ...finishedTasks.map(({ petId }) => petId),
     ]);
-    if (record.leadPetId) ids.add(record.leadPetId);
+    const leadIds = new Set(getPlannedLeadIds(record.plannedMinutes));
     const pets = Array.from(ids, (petId): HistoryPet => {
       const snapshot = record.petDetails?.[petId];
       const livePet = knownPets.get(petId);
@@ -119,7 +119,7 @@ export function getWeekHistory(data: AllotData): HistoryWeek[] {
       weekStartDate: record.weekStartDate,
       weeklyHours: record.weeklyHours,
       isCurrent: record.weekStartDate === data.settings.weekStartDate,
-      leadPet: pets.find(({ petId }) => petId === record.leadPetId) ?? null,
+      leadPets: pets.filter(({ petId }) => leadIds.has(petId)),
       pets,
       actualMinutes: pets.reduce((total, pet) => total + pet.actualMinutes, 0),
       finishedTasks,

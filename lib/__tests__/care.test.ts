@@ -2,16 +2,12 @@ import { describe, expect, test } from 'vitest';
 
 import type { WeekRecord } from '../allotStore';
 import {
-  chooseLead,
-  findPetAboveLead,
+  getLeads,
   getMood,
   getShares,
   getWeekStart,
   getWeekSummary,
   type CheckInDay,
-  promotePet,
-  setNoLead,
-  withNewPet,
 } from '../care';
 import { makeLog, makePet, weekStart, weekStartDate } from './fixtures';
 
@@ -47,7 +43,7 @@ describe('getShares', () => {
   });
 
   test('splits 15h into 7h 30m, 3h 45m, and 3h 45m with a four-paw lead', () => {
-    const pets = [makePet('lion', { isLead: true, weight: 4 }), makePet('fox'), makePet('owl')];
+    const pets = [makePet('lion', { weight: 4 }), makePet('fox'), makePet('owl')];
     expect(getShares(pets, 15)).toEqual({ lion: 450, fox: 225, owl: 225 });
   });
 
@@ -68,7 +64,7 @@ describe('getShares', () => {
   test.each([1, 15, 60])('allocates all %i hours even with fractional shares', (hours) => {
     const pets = [
       makePet('fox', { weight: 3 }),
-      makePet('lion', { isLead: true, weight: 4 }),
+      makePet('lion', { weight: 4 }),
       makePet('owl', { status: 'hibernating' }),
     ];
     const total = Object.values(getShares(pets, hours)).reduce((sum, share) => sum + share, 0);
@@ -105,107 +101,45 @@ describe('getMood', () => {
   });
 });
 
-describe('withNewPet', () => {
-  test('shrinks each existing active pet’s share with a typical lead', () => {
-    const pets = [makePet('lion', { isLead: true, weight: 4 }), makePet('fox')];
-    const newcomer = makePet('owl');
-    const before = getShares(pets, 15);
-    const after = getShares(withNewPet(pets, newcomer), 15);
-    expect(after[newcomer.id]).toBe(225);
-    for (const pet of pets) expect(after[pet.id]).toBeLessThan(before[pet.id]);
+describe('getLeads', () => {
+  const lion = makePet('lion', { weight: 4 });
+  const fox = makePet('fox', { weight: 4 });
+  const owl = makePet('owl', { weight: 2 });
+  const resting = makePet('panda', { status: 'hibernating', weight: 5 });
+
+  test('crowns only the awake pet with the most paws', () => {
+    expect(getLeads([owl, resting, lion])).toEqual([lion]);
   });
 
-  // With four one-paw pets, bumping the lead to match a two-paw newcomer increases its share.
-  test.fails('shrinks the share of a one-paw lead when a two-paw pet joins', () => {
-    const pets = [
-      makePet('lion', { isLead: true, weight: 1 }),
-      makePet('fox', { weight: 1 }),
-      makePet('panda', { weight: 1 }),
-      makePet('sloth', { weight: 1 }),
-    ];
-    const after = getShares(withNewPet(pets, makePet('owl')), 15);
-    expect(after.lion).toBeLessThan(getShares(pets, 15).lion);
-  });
-});
-
-describe('promotePet', () => {
-  test.each([
-    { weight: 2, promotedWeight: 3 },
-    { weight: 4, promotedWeight: 5 },
-    { weight: 5, promotedWeight: 5 },
-  ] as const)(
-    'promotes a $weight-paw pet to $promotedWeight paws and clears the old lead',
-    ({ weight, promotedWeight }) => {
-      const oldLead = makePet('lion', { isLead: true, weight: 2 });
-      const candidate = makePet('fox', { weight });
-      expect(promotePet([oldLead, candidate], candidate.id, weight)).toEqual([
-        { ...oldLead, isLead: false },
-        { ...candidate, isLead: true, weight: promotedWeight },
-      ]);
-    },
-  );
-});
-
-describe('chooseLead and setNoLead', () => {
-  const pip = makePet('fox', { name: 'Pip', weight: 5, isLead: true });
-  const leo = makePet('lion', { name: 'Leo', weight: 3 });
-  const owl = makePet('owl', { status: 'hibernating', weight: 5 });
-  const panda = makePet('panda', { weight: 1 });
-  const pets = [pip, leo, owl, panda];
-
-  test('keeps the new lead’s paws and caps only heavier awake pets', () => {
-    const next = chooseLead(pets, leo.id);
-    expect(next).toEqual([
-      { ...pip, weight: 3, isLead: false },
-      { ...leo, isLead: true },
-      owl,
-      panda,
-    ]);
-    expect(findPetAboveLead(next)).toBeUndefined();
-    expect(pets[0].weight).toBe(5);
+  test('crowns every pet tied for the largest share when another share is smaller', () => {
+    expect(getLeads([lion, owl, fox, resting])).toEqual([lion, fox]);
   });
 
-  test.each(['owl', 'missing'])('does not choose %s as lead', (id) => {
-    expect(chooseLead(pets, id)).toEqual(pets);
+  test('has no lead when all awake shares are equal, even above the default weight', () => {
+    expect(getLeads([lion, fox, resting])).toEqual([]);
   });
 
-  test('clears the lead and divides care equally among awake pets without changing sleeping paws', () => {
-    const next = setNoLead(pets);
-    expect(next.map(({ weight, isLead }) => [weight, isLead])).toEqual([
-      [2, false],
-      [2, false],
-      [5, false],
-      [2, false],
-    ]);
-    expect(getShares(next, 15)).toEqual({ fox: 300, lion: 300, owl: 0, panda: 300 });
-  });
-});
-
-describe('findPetAboveLead', () => {
-  const lead = makePet('lion', { isLead: true, weight: 3 });
-  const above = makePet('fox', { weight: 4 });
-  const tied = makePet('owl', { weight: 3 });
-
-  test('finds an active pet above the lead but skips an equal-paw pet', () => {
-    expect(findPetAboveLead([lead, tied, above])).toBe(above);
+  test('has no lead with one or no awake pets', () => {
+    expect(getLeads([lion, resting])).toEqual([]);
+    expect(getLeads([resting])).toEqual([]);
+    expect(getLeads([])).toEqual([]);
   });
 
-  test('ignores hibernating pets and needs an active lead to compare against', () => {
-    expect(findPetAboveLead([lead, tied, { ...above, status: 'hibernating' }])).toBeUndefined();
-    expect(findPetAboveLead([tied, above])).toBeUndefined();
+  test('updates the lead when a heavier pet wakes', () => {
+    const awake = { ...resting, status: 'active' } as const;
+    expect(getLeads([lion, owl, awake])).toEqual([awake]);
   });
 });
 
 describe('getWeekSummary', () => {
   const pets = [
-    makePet('lion', { isLead: true, name: 'Ari' }),
+    makePet('lion', { name: 'Ari' }),
     makePet('fox', { name: 'Juniper' }),
     makePet('owl'),
   ];
   const record: WeekRecord = {
     weekStartDate,
     weeklyHours: 15,
-    leadPetId: 'lion',
     plannedMinutes: { lion: 300, fox: 300, owl: 300 },
     checkInDone: false,
   };
@@ -239,6 +173,8 @@ describe('getWeekSummary', () => {
 
   test('names the non-lead pet that got the most care when a pet misses its share', () => {
     const logs = [makeLog('lion', 300), makeLog('fox', 346), makeLog('owl', 300)];
-    expect(getWeekSummary(record, pets, logs).message).toContain('Juniper got the most care');
+    const plan = { ...record, plannedMinutes: { lion: 450, fox: 225, owl: 225 } };
+    expect(getWeekSummary(plan, pets, logs).message).toContain('Juniper got the most care');
+    expect(getWeekSummary(record, pets, logs).message).not.toContain('got the most care');
   });
 });

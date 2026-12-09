@@ -30,6 +30,7 @@ const portions = [
 
 export function PetCareHeader({
   pet,
+  lead,
   mood,
   care,
   share,
@@ -39,6 +40,7 @@ export function PetCareHeader({
   onCustom,
 }: {
   pet: Pet;
+  lead: boolean;
   mood: Mood;
   care: number;
   share: number;
@@ -87,7 +89,7 @@ export function PetCareHeader({
           <Typography.Heading className="shrink text-center text-[32px] leading-[38px] font-extrabold tracking-[-1px]">
             {pet.name}
           </Typography.Heading>
-          {pet.isLead && (
+          {lead && (
             <View accessible accessibilityLabel={copy.lead}>
               <CompanionLeadIcon size={21} strokeWidth={1.8} color={penPaint.crown} />
             </View>

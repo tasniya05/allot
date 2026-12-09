@@ -48,3 +48,38 @@ test('keeps the welcome theme and a saved icon on reload', async () => {
   expect(loaded?.settings).toMatchObject({ appearance: 'dark', companionTheme: 'minimal' });
   expect(loaded?.pets[0]).toMatchObject({ icon: 'book' });
 });
+
+test('ignores legacy lead flags in pets, queued plans, and saved weeks', async () => {
+  const now = new Date(2025, 1, 5);
+  const lion = makePet('lion');
+  const fox = makePet('fox', { weight: 4 });
+  const data = createSetupData(10, [lion, fox], now);
+  const nextWeek = new Date(2025, 1, 10).toISOString();
+  const savedWeek = { ...data.weekRecords[0], leadPetId: lion.id };
+  vi.mocked(AsyncStorage.getItem).mockResolvedValue(
+    JSON.stringify({
+      ...data,
+      pets: [
+        { ...lion, weight: undefined, isLead: true },
+        { ...fox, isLead: false },
+      ],
+      weekRecords: [savedWeek],
+      nextWeekPlan: {
+        weekStartDate: nextWeek,
+        pets: [
+          { ...lion, weight: 5, isLead: false },
+          { ...fox, isLead: true },
+        ],
+      },
+    }),
+  );
+
+  const loaded = await loadAllot(now);
+  expect(loaded?.pets).toEqual([lion, fox]);
+  expect(loaded?.nextWeekPlan?.pets).toEqual([{ ...lion, weight: 5 }, fox]);
+  expect(loaded?.weekRecords[0]).not.toHaveProperty('leadPetId');
+  const saved = vi.mocked(AsyncStorage.setItem).mock.lastCall?.[1];
+  expect(saved).toEqual(expect.any(String));
+  expect(saved).not.toContain('isLead');
+  expect(saved).not.toContain('leadPetId');
+});

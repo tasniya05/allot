@@ -59,7 +59,6 @@ export function snapshotPlan(
     weekStartDate: settings.weekStartDate,
     ...(settings.weekEndDate && { weekEndDate: settings.weekEndDate }),
     weeklyHours: settings.weeklyHours,
-    leadPetId: pets.find((pet) => pet.status === 'active' && pet.isLead)?.id ?? null,
     plannedMinutes: getShares(pets, settings.weeklyHours),
     checkInDone,
   };
@@ -92,31 +91,20 @@ function applyScheduledPets(pets: Pet[], draft: Pet[]): Pet[] {
   const byId = new Map(draft.map((pet) => [pet.id, pet]));
   const merged = pets.map((pet) => {
     const planned = byId.get(pet.id);
-    return planned
-      ? { ...pet, status: planned.status, isLead: planned.isLead, weight: planned.weight }
-      : pet;
+    return planned ? { ...pet, status: planned.status, weight: planned.weight } : pet;
   });
   // Preserve pets added after the check-in. If needed, defer planned wakes to keep five spots.
   const awake = merged.filter((pet) => pet.status === 'active');
   const priority = [...awake].sort(
     (a, b) =>
       Number(!byId.has(b.id)) - Number(!byId.has(a.id)) ||
-      Number(b.isLead) - Number(a.isLead) ||
       Number(pets.find((pet) => pet.id === b.id)?.status === 'active') -
         Number(pets.find((pet) => pet.id === a.id)?.status === 'active'),
   );
   const kept = new Set(priority.slice(0, MAX_ACTIVE_PETS).map((pet) => pet.id));
-  const lead = awake.find((pet) => byId.has(pet.id) && pet.isLead && kept.has(pet.id));
-  const maxWeight = awake.reduce<Pet['weight']>(
-    (weight, pet) => (kept.has(pet.id) && pet.weight > weight ? pet.weight : weight),
-    1,
+  return merged.map((pet) =>
+    pet.status === 'active' && !kept.has(pet.id) ? { ...pet, status: 'hibernating' } : pet,
   );
-  return merged.map((pet) => ({
-    ...pet,
-    status: kept.has(pet.id) ? 'active' : 'hibernating',
-    isLead: pet.id === lead?.id,
-    weight: pet.id === lead?.id ? maxWeight : pet.weight,
-  }));
 }
 
 export function checkInDraft(data: AllotData, week: string) {

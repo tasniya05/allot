@@ -150,10 +150,10 @@ function LastWeeks({ weeks }: { weeks: HistoryWeek[] }) {
   const leadLabel = copy.lead.toLowerCase();
   const trends = [...getPetTrends(weeks).values()];
   const maxPlanned = Math.max(0, ...trends.map((pet) => pet.plannedMinutes));
-  const leaders = weeks.flatMap(({ leadPet }) =>
-    leadPet && leadPet.plannedMinutes > 0 ? [leadPet] : [],
-  );
-  const leadShares = leaders.filter((pet) => pet.actualMinutes + 1e-9 >= pet.plannedMinutes).length;
+  const leadWeeks = weeks.filter(({ leadPets }) => leadPets.length > 0);
+  const leadShares = leadWeeks.filter(({ leadPets }) =>
+    leadPets.every((pet) => pet.actualMinutes + 1e-9 >= pet.plannedMinutes),
+  ).length;
   const most = trends.find(
     (pet) =>
       pet.actualMinutes > 0 &&
@@ -161,8 +161,8 @@ function LastWeeks({ weeks }: { weeks: HistoryWeek[] }) {
   );
   const total = trends.reduce((sum, pet) => sum + pet.actualMinutes, 0);
   const headline =
-    leaders.length > 0 && leadShares > 0
-      ? `Your ${leadLabel} got its share ${leadShares} of ${leaders.length} ${leaders.length === 1 ? 'week' : 'weeks'}${leaders.length < weeks.length ? ' with a ' + leadLabel : ''}.`
+    leadShares > 0
+      ? `${leadWeeks.some(({ leadPets }) => leadPets.length > 1) ? 'All top-share companions got their shares' : `Your ${leadLabel} got its share`} ${leadShares} of ${leadWeeks.length} ${leadWeeks.length === 1 ? 'week' : 'weeks'} with a lead.`
       : most
         ? most.lifeArea?.trim()
           ? `You logged the most time on ${most.lifeArea.trim()}.`
@@ -254,7 +254,7 @@ function WeekCard({
         className="flex-row items-center gap-3 rounded-[22px] px-4 py-3"
         accessibilityRole="button"
         accessibilityState={{ expanded: open }}
-        accessibilityLabel={`${title}${week.isCurrent ? ', so far' : ''}, ${total}${week.leadPet ? `, ${copy.lead.toLowerCase()}: ${week.leadPet.name}` : ''}`}
+        accessibilityLabel={`${title}${week.isCurrent ? ', so far' : ''}, ${total}${week.leadPets.length ? `, ${copy.lead.toLowerCase()}: ${week.leadPets.map((pet) => pet.name).join(', ')}` : ''}`}
         onPress={onToggle}
       >
         <View className="flex-1 gap-1">
@@ -264,14 +264,14 @@ function WeekCard({
           </Typography>
           <View className="flex-row flex-wrap items-center gap-x-3 gap-y-1">
             <Typography className="text-muted text-sm">{total}</Typography>
-            {week.leadPet && (
-              <View className="max-w-full flex-row items-center gap-1.5">
+            {week.leadPets.map((pet) => (
+              <View key={pet.petId} className="max-w-full flex-row items-center gap-1.5">
                 <CompanionLeadIcon size={15} strokeWidth={1.8} color={penPaint.crown} aria-hidden />
                 <Typography className="text-pen-honey-ink shrink text-sm font-semibold">
-                  {week.leadPet.name}
+                  {pet.name}
                 </Typography>
               </View>
-            )}
+            ))}
           </View>
         </View>
         <Chevron size={18} strokeWidth={1.8} color={penPaint.outline} aria-hidden />

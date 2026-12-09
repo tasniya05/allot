@@ -127,7 +127,6 @@ export function AllotSetup({ onComplete }: { onComplete: (data: AllotData) => Pr
         icon,
         lifeArea: area,
         status: 'active',
-        isLead: false,
         weight: DEFAULT_PAW_WEIGHT,
         createdAt,
       },

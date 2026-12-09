@@ -10,7 +10,6 @@ export function makePet(id: string, overrides: Partial<Omit<Pet, 'id'>> = {}): P
     animal: 'fox',
     lifeArea: 'Learning',
     status: 'active',
-    isLead: false,
     weight: 2,
     createdAt: weekStartDate,
     ...overrides,

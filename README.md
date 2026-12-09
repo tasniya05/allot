@@ -20,10 +20,10 @@ As a CS student I'm juggling my degree, LeetCode, job applications, extra study,
 
 - **A fixed weekly budget.** You say how many hours a week you really have. That's all the care there is.
 - **Pets share it.** Each pet has 1–5 paws. Its share is `paws / total paws × weekly hours`. A new pet shrinks everyone's share, and the app shows you exactly how before you add it.
-- **An optional lead.** Pick one pet to lead the week (it must have the most paws), or choose "no lead this week".
+- **Automatic leads.** The awake pets with the most paws get crowns. If every awake pet has the same number of paws, there’s no lead.
 - **Feeding = logging time.** Snack (+15m), Meal (+30m), Feast (+60m). Moods (happy / okay / hungry) compare care given against how much of the week has passed.
 - **Guilt-free hibernation.** Parked pets sleep, take no share and wake exactly where you left them. Nothing ever dies.
-- **Sunday check-in.** See planned vs actual for the week with one honest summary line, choose next week's lead and paws, and decide who naps. The plan switches over on Monday.
+- **Weekly check-in.** See planned vs actual care, decide who naps, and set next week’s paw shares. The plan switches over the day after your check-in day.
 
 ## Tech
 

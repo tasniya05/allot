@@ -26,11 +26,11 @@ import { PetTasks } from '@/components/PetTasks';
 import { TaskFinishSheet } from '@/components/TaskFinishSheet';
 import { Screen } from '@/components/ui/Screen';
 import { MAX_ACTIVE_PETS, type AllotData, type CareLog, type Pet } from '@/lib/allotStore';
-import { findPetAboveLead, getLogsThisWeek, getMood, getShares } from '@/lib/care';
+import { getLeads, getLogsThisWeek, getMood, getShares } from '@/lib/care';
 import { usePenSession } from '@/lib/penSession';
 import { usePenPaint } from '@/lib/penTheme';
 import { useThemePack } from '@/lib/themes/useThemePack';
-import { formatWeightUnit, companionLimitMessage } from '@/lib/themes';
+import { companionLimitMessage } from '@/lib/themes';
 import { ChangeIconDialog } from '@/components/ChangeIconDialog';
 import { CompanionRestIcon } from '@/components/CompanionMarks';
 import {
@@ -286,7 +286,7 @@ function PetDetail({
 
   function hibernate() {
     const pets = data.pets.map((entry): Pet =>
-      entry.id === pet.id ? { ...entry, status: 'hibernating', isLead: false } : entry,
+      entry.id === pet.id ? { ...entry, status: 'hibernating' } : entry,
     );
     void update(
       { ...data, pets },
@@ -306,12 +306,6 @@ function PetDetail({
     const pets = data.pets.map((entry): Pet =>
       entry.id === pet.id ? { ...entry, status: 'active' } : entry,
     );
-    if (findPetAboveLead(pets)) {
-      showError(
-        `${pet.name} has more ${formatWeightUnit(copy.weightUnit, 2)} than your ${copy.lead.toLowerCase()}. Adjust shares before resuming care.`,
-      );
-      return;
-    }
     void update({ ...data, pets }, 'Couldn’t resume care. Try again.', () => {
       setReaction({ kind: 'wake' });
       list.current?.scrollToOffset({ offset: 0, animated: !reducedMotion });
@@ -351,6 +345,7 @@ function PetDetail({
             <View className="gap-5 pb-2">
               <PetCareHeader
                 pet={pet}
+                lead={getLeads(data.pets).includes(pet)}
                 mood={mood}
                 care={care}
                 share={share}
@@ -618,12 +613,6 @@ function PetDetail({
                 ? 'Its share goes to your other pets, and it’ll wake up right where it left off.'
                 : 'Its share goes to your other active areas until you resume care.'}
             </Dialog.Description>
-            {pet.isLead && (
-              <Typography className="text-pen-rose-ink text-sm font-semibold">
-                {pet.name} is your {copy.lead.toLowerCase()}. This will clear that choice for the
-                week.
-              </Typography>
-            )}
             {!!error && confirmNap && (
               <Typography className="text-danger text-sm" accessibilityRole="alert">
                 {error}

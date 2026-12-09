@@ -3,11 +3,10 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   DEFAULT_CHECK_IN_DAY,
   type CheckInDay,
-  findPetAboveLead,
+  DEFAULT_PAW_WEIGHT,
   getDayOfWeek,
   getShares,
   getWeekStart,
-  legacyPawWeight,
   PAW_WEIGHTS,
   type PawWeight,
 } from './care';
@@ -48,7 +47,6 @@ export interface Pet {
   icon?: CompanionIcon;
   lifeArea: string;
   status: 'active' | 'hibernating';
-  isLead: boolean;
   weight: PawWeight;
   createdAt: string;
 }
@@ -69,7 +67,6 @@ export interface WeekRecord {
   weekStartDate: string;
   weekEndDate?: string;
   weeklyHours: number;
-  leadPetId: string | null;
   plannedMinutes: Record<string, number>;
   checkInDone: boolean;
   petDetails?: Record<string, PetIdentity>;
@@ -130,8 +127,7 @@ export function createDemoData(now: Date): AllotData {
       animal: 'lion',
       lifeArea: 'Career / applications',
       status: 'active',
-      isLead: true,
-      weight: legacyPawWeight(true),
+      weight: 4,
       createdAt,
     },
     {
@@ -140,8 +136,7 @@ export function createDemoData(now: Date): AllotData {
       animal: 'fox',
       lifeArea: 'LeetCode',
       status: 'active',
-      isLead: false,
-      weight: legacyPawWeight(false),
+      weight: DEFAULT_PAW_WEIGHT,
       createdAt,
     },
     {
@@ -150,8 +145,7 @@ export function createDemoData(now: Date): AllotData {
       animal: 'panda',
       lifeArea: 'Personal projects',
       status: 'active',
-      isLead: false,
-      weight: legacyPawWeight(false),
+      weight: DEFAULT_PAW_WEIGHT,
       createdAt,
     },
     {
@@ -160,8 +154,7 @@ export function createDemoData(now: Date): AllotData {
       animal: 'sloth',
       lifeArea: 'Rest & sanity',
       status: 'hibernating',
-      isLead: false,
-      weight: legacyPawWeight(false),
+      weight: DEFAULT_PAW_WEIGHT,
       createdAt,
     },
   ];
@@ -200,20 +193,11 @@ export async function saveAllot(input: AllotData, now: Date): Promise<AllotData>
   ) {
     throw new Error('Choose between 1 and 60 weekly hours.');
   }
-  if (
-    data.pets.filter((pet) => pet.isLead).length > 1 ||
-    data.pets.some((pet) => pet.isLead && pet.status !== 'active')
-  ) {
-    throw new Error('Choose at most one active pet as the lead.');
-  }
   if (data.pets.filter((pet) => pet.status === 'active').length > MAX_ACTIVE_PETS) {
     throw new Error('The pen has room for up to five active pets.');
   }
   if (data.pets.some((pet) => !PAW_WEIGHTS.includes(pet.weight))) {
     throw new Error('Choose between one and five paws for each pet.');
-  }
-  if (findPetAboveLead(data.pets)) {
-    throw new Error('The lead needs at least as many paws as every active pet.');
   }
   const withHistory = recordHistoryNames(data, input.weekRecords);
   await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(withHistory));
@@ -224,15 +208,26 @@ export async function loadAllot(now: Date): Promise<AllotData | null> {
   const stored = await AsyncStorage.getItem(STORAGE_KEY);
   if (stored === null) return null;
 
-  type StoredPet = Omit<Pet, 'weight'> & Partial<Pick<Pet, 'weight'>>;
-  const data: Omit<AllotData, 'settings' | 'setupComplete' | 'pets' | 'weekRecords' | 'tasks'> & {
+  type StoredPet = Omit<Pet, 'weight'> & { weight?: PawWeight; isLead?: boolean };
+  type StoredWeek = WeekRecord & { leadPetId?: string | null };
+  const data: Omit<
+    AllotData,
+    'settings' | 'setupComplete' | 'pets' | 'weekRecords' | 'tasks' | 'nextWeekPlan'
+  > & {
     settings: Omit<Settings, 'checkInDay' | 'appearance' | 'companionTheme'> &
       Partial<Pick<Settings, 'checkInDay' | 'appearance' | 'companionTheme'>>;
     tasks?: Task[];
     setupComplete?: true;
     pets: StoredPet[];
-    weekRecords?: WeekRecord[];
+    weekRecords?: StoredWeek[];
+    nextWeekPlan?: { weekStartDate: string; pets: StoredPet[] };
   } = JSON.parse(stored);
+  const migratePet = ({ isLead: _ignored, weight, ...pet }: StoredPet): Pet => ({
+    ...pet,
+    weight: weight ?? DEFAULT_PAW_WEIGHT,
+  });
+  const migrateWeek = ({ leadPetId: _ignored, ...record }: StoredWeek): WeekRecord => record;
+  const needsPetMigration = (pet: StoredPet) => 'isLead' in pet || pet.weight == null;
   const savedSettings = {
     ...data.settings,
     checkInDay: data.settings.checkInDay ?? DEFAULT_CHECK_IN_DAY,
@@ -244,8 +239,12 @@ export async function loadAllot(now: Date): Promise<AllotData | null> {
   const updated: AllotData = {
     ...data,
     settings,
-    pets: data.pets.map((pet) => ({ ...pet, weight: pet.weight ?? legacyPawWeight(pet.isLead) })),
-    weekRecords: data.weekRecords ?? [],
+    pets: data.pets.map(migratePet),
+    nextWeekPlan: data.nextWeekPlan && {
+      ...data.nextWeekPlan,
+      pets: data.nextWeekPlan.pets.map(migratePet),
+    },
+    weekRecords: data.weekRecords?.map(migrateWeek) ?? [],
     tasks: data.tasks ?? [],
     setupComplete: true,
   };
@@ -258,7 +257,9 @@ export async function loadAllot(now: Date): Promise<AllotData | null> {
     data.settings.weekStartDate !== weekStartDate ||
     data.settings.weekEndDate !== settings.weekEndDate ||
     !getWeekRecord(updated.weekRecords, weekStartDate) ||
-    data.pets.some((pet) => pet.weight == null)
+    data.pets.some(needsPetMigration) ||
+    data.nextWeekPlan?.pets.some(needsPetMigration) ||
+    data.weekRecords?.some((record) => 'leadPetId' in record)
   ) {
     return saveAllot(updated, now);
   }

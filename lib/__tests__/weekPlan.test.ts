@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 
 import type { AllotData, Pet, WeekRecord } from '../allotStore';
-import { getMood, getWeekSummary } from '../care';
+import { getLeads, getMood, getWeekSummary } from '../care';
 import { getWeekHistory } from '../history';
 import {
   finishCheckIn,
@@ -27,21 +27,19 @@ function makePen(): AllotData {
       checkInDay: 'Sunday',
       weekStartDate,
     },
-    pets: [makePet('lion', { isLead: true, weight: 4 }), makePet('fox'), makePet('owl')],
+    pets: [makePet('lion', { weight: 4 }), makePet('fox'), makePet('owl')],
     careLogs: [makeLog('owl', 45)],
     tasks: [],
     weekRecords: [
       {
         weekStartDate: previousWeekStartDate,
         weeklyHours: 10,
-        leadPetId: null,
         plannedMinutes: { lion: 200, fox: 200, owl: 200 },
         checkInDone: true,
       },
       {
         weekStartDate,
         weeklyHours: 15,
-        leadPetId: 'lion',
         plannedMinutes: { lion: 450, fox: 225, owl: 225 },
         checkInDone: false,
       },
@@ -53,8 +51,8 @@ function makePen(): AllotData {
 function makeDraft(pets: Pet[]): Pet[] {
   const [lion, fox, owl] = pets;
   return [
-    { ...lion, isLead: false, weight: 2 },
-    { ...fox, isLead: true, weight: 3 },
+    { ...lion, weight: 2 },
+    { ...fox, weight: 3 },
     { ...owl, status: 'hibernating' },
   ];
 }
@@ -116,14 +114,12 @@ describe('Sunday check-in and Monday rollover', () => {
     const nextRecord: WeekRecord = {
       weekStartDate: nextWeekStartDate,
       weeklyHours: 15,
-      leadPetId: 'fox',
       plannedMinutes: { lion: 360, fox: 540, owl: 0 },
       checkInDone: false,
     };
 
     expect(rolledOver.settings).toEqual({
-      weeklyHours: 15,
-      checkInDay: 'Sunday',
+      ...data.settings,
       weekStartDate: nextWeekStartDate,
     });
     expect(rolledOver.pets).toEqual(draft);
@@ -133,11 +129,14 @@ describe('Sunday check-in and Monday rollover', () => {
     expect(syncCurrentWeek(rolledOver, nextMonday).weekRecords).toEqual(rolledOver.weekRecords);
   });
 
-  test('keeps a pet added after Sunday’s review active and gives it a Monday share', () => {
+  test('keeps a heavier newcomer active without boosting the old lead’s weight', () => {
     const data = makePen();
     const draft = makeDraft(data.pets);
     const checkedIn = finishCheckIn(data, draft, weekStartDate, sunday);
-    const newcomer = makePet('panda', { createdAt: new Date(2025, 1, 9, 18).toISOString() });
+    const newcomer = makePet('panda', {
+      weight: 5,
+      createdAt: new Date(2025, 1, 9, 18).toISOString(),
+    });
     const withNewcomer = syncCurrentWeek(
       { ...checkedIn, pets: [...checkedIn.pets, newcomer] },
       sunday,
@@ -147,7 +146,8 @@ describe('Sunday check-in and Monday rollover', () => {
 
     expect(rolledOver.pets).toEqual([...draft, newcomer]);
     expect(rolledOver.weekRecords.slice(0, -1)).toEqual(pastRecords);
-    expect(rolledOver.weekRecords.at(-1)?.plannedMinutes.panda).toBeCloseTo(900 * (2 / 7), 10);
+    expect(getLeads(rolledOver.pets)).toEqual([newcomer]);
+    expect(rolledOver.weekRecords.at(-1)?.plannedMinutes.panda).toBe(450);
   });
 });
 

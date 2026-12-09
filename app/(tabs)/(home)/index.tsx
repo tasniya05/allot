@@ -18,7 +18,7 @@ import { AllotSetup } from '@/components/AllotSetup';
 import { ActivePetCard, SleepingPet, WeeklyCare } from '@/components/PenCards';
 import { Screen } from '@/components/ui/Screen';
 import { MAX_ACTIVE_PETS } from '@/lib/allotStore';
-import { getCareThisWeek, getMood, getShares, getTotalCareThisWeek } from '@/lib/care';
+import { getCareThisWeek, getLeads, getMood, getShares, getTotalCareThisWeek } from '@/lib/care';
 import { getOpenTasks } from '@/lib/tasks';
 import { usePenPaint } from '@/lib/penTheme';
 import { useThemePack } from '@/lib/themes/useThemePack';
@@ -103,10 +103,11 @@ export default function PenScreen() {
     }, [newPetId, setNewPetId]),
   );
 
+  const leads = new Set(getLeads(data?.pets ?? []));
   const active =
     data?.pets
       .filter((pet) => pet.status === 'active')
-      .sort((a, b) => Number(b.isLead) - Number(a.isLead)) ?? [];
+      .sort((a, b) => Number(leads.has(b)) - Number(leads.has(a))) ?? [];
   const sleeping = data?.pets.filter((pet) => pet.status === 'hibernating') ?? [];
   const shares = data ? getShares(data.pets, data.settings.weeklyHours) : {};
   const maxShare = Math.max(0, ...active.map((pet) => shares[pet.id]));
@@ -250,7 +251,7 @@ export default function PenScreen() {
                 </Typography.Heading>
                 <View className="flex-row items-center gap-2.5">
                   <Typography className="text-muted text-[12px] font-semibold">
-                    {active.length} active
+                    {active.length} active{active.length > 0 && !leads.size ? ' (equal load)' : ''}
                   </Typography>
                   <Button
                     testID="add-pet"
@@ -285,6 +286,7 @@ export default function PenScreen() {
                     >
                       <ActivePetCard
                         pet={pet}
+                        lead={leads.has(pet)}
                         care={care[pet.id]}
                         share={shares[pet.id]}
                         maxShare={maxShare}

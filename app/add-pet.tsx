@@ -10,7 +10,7 @@ import { PetFormFields } from '@/components/PetFormFields';
 import { PetSharePreview } from '@/components/PetSharePreview';
 import { Screen } from '@/components/ui/Screen';
 import { MAX_ACTIVE_PETS, type Animal, type Pet } from '@/lib/allotStore';
-import { DEFAULT_PAW_WEIGHT, withNewPet } from '@/lib/care';
+import { DEFAULT_PAW_WEIGHT } from '@/lib/care';
 import { usePenPaint } from '@/lib/penTheme';
 import { useThemePack } from '@/lib/themes/useThemePack';
 import { companionLimitMessage } from '@/lib/themes';
@@ -41,7 +41,6 @@ export default function AddPetScreen() {
     icon,
     lifeArea: lifeArea.trim(),
     status: 'active',
-    isLead: false,
     weight: DEFAULT_PAW_WEIGHT,
     createdAt: '',
   };
@@ -61,7 +60,7 @@ export default function AddPetScreen() {
     const createdAt = new Date().toISOString();
     const pet = { ...draft, id: `pet-${createdAt}-${data.pets.length}`, createdAt };
     try {
-      await saveDisplayedPen({ ...data, pets: withNewPet(data.pets, pet) });
+      await saveDisplayedPen({ ...data, pets: [...data.pets, pet] });
       setNewPetId(pet.id);
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       if (navigation.isFocused()) router.dismissTo('/');

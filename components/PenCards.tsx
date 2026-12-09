@@ -96,6 +96,7 @@ function OpenPetCard({ pet, onOpen }: Pick<PenCardActions, 'pet' | 'onOpen'>) {
 
 export function ActivePetCard({
   pet,
+  lead,
   care,
   share,
   maxShare,
@@ -106,6 +107,7 @@ export function ActivePetCard({
   onOpen,
   onPet,
 }: PenCardActions & {
+  lead: boolean;
   care: number;
   share: number;
   maxShare: number;
@@ -117,7 +119,6 @@ export function ActivePetCard({
 }) {
   const penPaint = usePenPaint();
   const { copy, hasSpeech } = useThemePack();
-  const lead = pet.isLead;
   const palette = animalStyles[pet.animal];
   const badge = moodStyles[mood];
 

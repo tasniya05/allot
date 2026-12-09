@@ -5,7 +5,7 @@ import { View } from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
 
 import { type AllotData, type Pet } from '@/lib/allotStore';
-import { getShares, withNewPet } from '@/lib/care';
+import { getLeads, getShares } from '@/lib/care';
 import { animateShare } from '@/lib/shareMotion';
 import { useThemePack } from '@/lib/themes/useThemePack';
 import { usePenPaint } from '@/lib/penTheme';
@@ -27,11 +27,13 @@ export function PetSharePreview({ data, draft }: { data: AllotData; draft: Pet }
     return animateShare(setProgress);
   }, [hasName, reducedMotion]);
 
+  const nextPets = [...data.pets, draft];
+  const leads = new Set(getLeads(nextPets));
   const active = data.pets
     .filter((pet) => pet.status === 'active')
-    .sort((a, b) => Number(b.isLead) - Number(a.isLead));
+    .sort((a, b) => Number(leads.has(b)) - Number(leads.has(a)));
   const before = getShares(data.pets, data.settings.weeklyHours);
-  const after = getShares(withNewPet(data.pets, draft), data.settings.weeklyHours);
+  const after = getShares(nextPets, data.settings.weeklyHours);
   const name = draft.name || `New ${copy.companion}`;
   const shownProgress = reducedMotion || !hasName ? 1 : progress;
 
@@ -50,7 +52,7 @@ export function PetSharePreview({ data, draft }: { data: AllotData; draft: Pet }
       {active.map((pet) => {
         const from = before[pet.id];
         const to = after[pet.id];
-        const label = pet.isLead ? `${pet.name} (${copy.lead.toLowerCase()})` : pet.name;
+        const label = leads.has(pet) ? `${pet.name} (${copy.lead.toLowerCase()})` : pet.name;
         return (
           <View
             key={pet.id}
@@ -72,7 +74,10 @@ export function PetSharePreview({ data, draft }: { data: AllotData; draft: Pet }
         );
       })}
       <View className="bg-pen-rose-wash mt-1 flex-row flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-[12px] px-2.5 py-2">
-        <Typography className="text-pen-rose-ink shrink text-sm font-bold">{name}</Typography>
+        <Typography className="text-pen-rose-ink shrink text-sm font-bold">
+          {name}
+          {leads.has(draft) ? ` (${copy.lead.toLowerCase()})` : ''}
+        </Typography>
         <Typography className="text-pen-rose-ink text-sm font-bold tabular-nums">
           {formatShare(after[draft.id])}
         </Typography>
