@@ -25,7 +25,7 @@ import { penPaint } from '@/lib/penTheme';
 import { formatWeekRange } from '@/lib/usePen';
 import { usePenSession } from '@/lib/penSession';
 import { usePettingSpeech } from '@/lib/usePettingSpeech';
-import { shouldShowCheckIn } from '@/lib/weekPlan';
+import { getDueCheckIn } from '@/lib/weekPlan';
 
 function PetArrival({
   arriving,
@@ -116,6 +116,7 @@ export default function PenScreen() {
   const shares = data ? getShares(data.pets, data.settings.weeklyHours) : {};
   const maxShare = Math.max(0, ...active.map((pet) => shares[pet.id]));
   const atCapacity = active.length >= MAX_ACTIVE_PETS;
+  const dueCheckIn = state.status === 'ready' && data ? getDueCheckIn(data, state.date) : null;
 
   function addPet() {
     if (atCapacity) {
@@ -130,13 +131,18 @@ export default function PenScreen() {
     ? Object.fromEntries(
         data.pets.map((pet) => [
           pet.id,
-          getCareThisWeek(pet.id, data.careLogs, data.settings.weekStartDate),
+          getCareThisWeek(
+            pet.id,
+            data.careLogs,
+            data.settings.weekStartDate,
+            data.settings.weekEndDate,
+          ),
         ]),
       )
     : {};
   const remaining = data
     ? data.settings.weeklyHours * 60 -
-      getTotalCareThisWeek(data.careLogs, data.settings.weekStartDate)
+      getTotalCareThisWeek(data.careLogs, data.settings.weekStartDate, data.settings.weekEndDate)
     : 0;
 
   if (state.status === 'setup') {
@@ -177,11 +183,12 @@ export default function PenScreen() {
                 <View className="border-pen-line bg-pen-paper flex-row items-center gap-1.5 rounded-full border px-2.5 py-1.5">
                   <CalendarDays size={13} strokeWidth={1.8} color={penPaint.outline} />
                   <Typography className="text-muted text-[12px] font-semibold" numberOfLines={1}>
-                    {formatWeekRange(state.date)}
+                    {formatWeekRange(data.settings.weekStartDate, data.settings.weekEndDate)}
                   </Typography>
                 </View>
                 <PenSettings
-                  weeklyHours={data.settings.weeklyHours}
+                  data={data}
+                  onSave={saveDisplayedPen}
                   isDemo={demo !== null}
                   onToggleDemo={toggleDemo}
                   onSaveHours={saveHours}
@@ -214,7 +221,7 @@ export default function PenScreen() {
                   Demo pen
                 </Typography>
               )}
-              {shouldShowCheckIn(data, state.date) && (
+              {dueCheckIn && (
                 <PressableFeedback
                   testID="weekly-check-in-banner"
                   accessibilityRole="button"
@@ -223,7 +230,7 @@ export default function PenScreen() {
                 >
                   <Moon size={16} strokeWidth={1.8} color={penPaint.sleeping} />
                   <Typography className="text-pen-sleep-ink flex-1 text-base font-bold">
-                    It&apos;s check-in time
+                    {dueCheckIn.missed ? 'Missed check-in' : 'It’s check-in time'}
                   </Typography>
                 </PressableFeedback>
               )}
@@ -285,6 +292,7 @@ export default function PenScreen() {
                           shares[pet.id],
                           data.settings.weekStartDate,
                           state.date,
+                          data.settings.weekEndDate,
                         )}
                         index={index}
                         nextTask={getOpenTasks(data.tasks, pet.id)[0]?.title}

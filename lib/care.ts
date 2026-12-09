@@ -3,7 +3,7 @@ import type { CareLog, Pet, WeekRecord } from './allotStore';
 export function getWeekSummary(record: WeekRecord, pets: readonly Pet[], logs: readonly CareLog[]) {
   const actualByPet = new Map<string, number>();
   let actual = 0;
-  for (const log of getLogsThisWeek(logs, record.weekStartDate)) {
+  for (const log of getLogsThisWeek(logs, record.weekStartDate, record.weekEndDate)) {
     actual += log.minutes;
     actualByPet.set(log.petId, (actualByPet.get(log.petId) ?? 0) + log.minutes);
   }
@@ -40,11 +40,33 @@ export function getWeekSummary(record: WeekRecord, pets: readonly Pet[], logs: r
 
 export type Mood = 'happy' | 'okay' | 'hungry';
 
-export function getWeekStart(date: Date): Date {
-  const monday = new Date(date);
-  monday.setHours(0, 0, 0, 0);
-  monday.setDate(monday.getDate() - ((monday.getDay() + 6) % 7));
-  return monday;
+export const CHECK_IN_DAYS = [
+  'Monday',
+  'Tuesday',
+  'Wednesday',
+  'Thursday',
+  'Friday',
+  'Saturday',
+  'Sunday',
+] as const;
+export type CheckInDay = (typeof CHECK_IN_DAYS)[number];
+export const DEFAULT_CHECK_IN_DAY: CheckInDay = 'Sunday';
+
+export function addCalendarDays(date: string | Date, days: number): Date {
+  const result = new Date(date);
+  result.setDate(result.getDate() + days);
+  return result;
+}
+
+export function getWeekStart(date: Date, checkInDay: CheckInDay = DEFAULT_CHECK_IN_DAY): Date {
+  const start = new Date(date);
+  const firstDay = (CHECK_IN_DAYS.indexOf(checkInDay) + 2) % 7;
+  start.setHours(0, 0, 0, 0);
+  return addCalendarDays(start, -((start.getDay() - firstDay + 7) % 7));
+}
+
+export function getWeekEnd(weekStartDate: string | Date, weekEndDate?: string): Date {
+  return weekEndDate ? new Date(weekEndDate) : addCalendarDays(weekStartDate, 7);
 }
 
 export function getDayOfWeek(date: Date): number {
@@ -116,24 +138,33 @@ export function getCareThisWeek(
   petId: string,
   careLogs: readonly CareLog[],
   weekStartDate: string | Date,
+  weekEndDate?: string,
 ): number {
   return getTotalCareThisWeek(
     careLogs.filter((log) => log.petId === petId),
     weekStartDate,
+    weekEndDate,
   );
 }
 
 export function getTotalCareThisWeek(
   careLogs: readonly CareLog[],
   weekStartDate: string | Date,
+  weekEndDate?: string,
 ): number {
-  return getLogsThisWeek(careLogs, weekStartDate).reduce((total, log) => total + log.minutes, 0);
+  return getLogsThisWeek(careLogs, weekStartDate, weekEndDate).reduce(
+    (total, log) => total + log.minutes,
+    0,
+  );
 }
 
-export function getLogsThisWeek(careLogs: readonly CareLog[], weekStartDate: string | Date) {
+export function getLogsThisWeek(
+  careLogs: readonly CareLog[],
+  weekStartDate: string | Date,
+  weekEndDate?: string,
+) {
   const start = new Date(weekStartDate);
-  const end = new Date(start);
-  end.setDate(end.getDate() + 7);
+  const end = getWeekEnd(start, weekEndDate);
   return careLogs.filter(({ timestamp }) => {
     const date = new Date(timestamp);
     return date >= start && date < end;
@@ -141,17 +172,19 @@ export function getLogsThisWeek(careLogs: readonly CareLog[], weekStartDate: str
 }
 
 const HOUR_MS = 60 * 60 * 1000;
-const WEEK_MS = 7 * 24 * HOUR_MS;
 
 export function getMood(
   careThisWeek: number,
   share: number,
   weekStartDate: string | Date,
   now: Date,
+  weekEndDate?: string,
 ): Mood {
-  const elapsed = now.getTime() - new Date(weekStartDate).getTime();
+  const start = new Date(weekStartDate).getTime();
+  const elapsed = now.getTime() - start;
   if (elapsed < 12 * HOUR_MS) return 'happy';
-  const expected = share * Math.min(elapsed / WEEK_MS, 1);
+  const duration = getWeekEnd(weekStartDate, weekEndDate).getTime() - start;
+  const expected = share * Math.min(elapsed / duration, 1);
   if (careThisWeek >= expected * 0.9) return 'happy';
   if (careThisWeek >= expected * 0.5) return 'okay';
   return 'hungry';

@@ -141,17 +141,17 @@ function PetDetail({
   const [newLogId, setNewLogId] = useState<string | null>(null);
   const [reaction, setReaction] = useState<PetReaction | null>(null);
   const sleeping = pet.status === 'hibernating';
-  const { weekStartDate, weeklyHours } = data.settings;
+  const { weekStartDate, weekEndDate, weeklyHours } = data.settings;
   const openTasks = getOpenTasks(data.tasks, pet.id);
-  const doneTasks = getDoneThisWeek(data.tasks, pet.id, weekStartDate);
+  const doneTasks = getDoneThisWeek(data.tasks, pet.id, weekStartDate, weekEndDate);
   const editingCare = careEntry !== null;
   const custom = editingCare && careEntry.minutes === null;
-  const logs = getLogsThisWeek(data.careLogs, weekStartDate)
+  const logs = getLogsThisWeek(data.careLogs, weekStartDate, weekEndDate)
     .filter((log) => log.petId === pet.id)
     .sort((a, b) => b.timestamp.localeCompare(a.timestamp));
   const care = logs.reduce((total, log) => total + log.minutes, 0);
   const share = getShares(data.pets, weeklyHours)[pet.id];
-  const mood = getMood(care, share, weekStartDate, now);
+  const mood = getMood(care, share, weekStartDate, now, weekEndDate);
 
   useEffect(() => {
     if (!undo) return undefined;

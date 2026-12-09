@@ -1,5 +1,5 @@
 import type { AllotData, Animal, PetIdentity, WeekRecord } from './allotStore';
-import { getLogsThisWeek } from './care';
+import { getLogsThisWeek, getWeekEnd } from './care';
 import { TASK_SIZE_MINUTES, type Task, type TaskSize } from './tasks';
 
 export interface HistoryPet {
@@ -70,13 +70,12 @@ export function getWeekHistory(data: AllotData): HistoryWeek[] {
   return records.map((record) => {
     const totals = new Map<string, number>();
     const names = new Map<string, string>();
-    for (const log of getLogsThisWeek(data.careLogs, record.weekStartDate)) {
+    for (const log of getLogsThisWeek(data.careLogs, record.weekStartDate, record.weekEndDate)) {
       totals.set(log.petId, (totals.get(log.petId) ?? 0) + log.minutes);
       if (log.petName) names.set(log.petId, log.petName);
     }
     const start = new Date(record.weekStartDate);
-    const end = new Date(start);
-    end.setDate(end.getDate() + 7);
+    const end = getWeekEnd(start, record.weekEndDate);
     const finishedTasks = data.tasks
       .filter(({ done, doneAt }) => {
         if (!done || !doneAt) return false;

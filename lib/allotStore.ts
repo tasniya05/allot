@@ -1,6 +1,8 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import {
+  DEFAULT_CHECK_IN_DAY,
+  type CheckInDay,
   findPetAboveLead,
   getDayOfWeek,
   getShares,
@@ -11,7 +13,13 @@ import {
 } from './care';
 import { recordHistoryNames } from './history';
 import type { Task } from './tasks';
-import { getWeekRecord, MAX_ACTIVE_PETS, snapshotPlan, syncCurrentWeek } from './weekPlan';
+import {
+  getCurrentWeekSettings,
+  getWeekRecord,
+  MAX_ACTIVE_PETS,
+  snapshotPlan,
+  syncCurrentWeek,
+} from './weekPlan';
 
 export { MAX_ACTIVE_PETS } from './weekPlan';
 
@@ -20,6 +28,10 @@ export type Animal = 'lion' | 'fox' | 'panda' | 'sloth' | 'owl';
 export interface Settings {
   weeklyHours: number;
   weekStartDate: string;
+  weekEndDate?: string;
+  checkInDay: CheckInDay;
+  checkInDayStartsOn?: string;
+  pendingCheckInDay?: { day: CheckInDay; startsOn: string };
 }
 
 export interface Pet {
@@ -47,6 +59,7 @@ export type PetIdentity = Pick<Pet, 'name' | 'animal' | 'lifeArea'>;
 
 export interface WeekRecord {
   weekStartDate: string;
+  weekEndDate?: string;
   weeklyHours: number;
   leadPetId: string | null;
   plannedMinutes: Record<string, number>;
@@ -71,7 +84,11 @@ export const MAX_WEEKLY_HOURS = 60;
 export const DEFAULT_WEEKLY_HOURS = 10;
 
 export function createSetupData(weeklyHours: number, pets: Pet[], now: Date): AllotData {
-  const settings = { weeklyHours, weekStartDate: getWeekStart(now).toISOString() };
+  const settings = {
+    weeklyHours,
+    checkInDay: DEFAULT_CHECK_IN_DAY,
+    weekStartDate: getWeekStart(now, DEFAULT_CHECK_IN_DAY).toISOString(),
+  };
   return {
     settings,
     pets,
@@ -83,8 +100,12 @@ export function createSetupData(weeklyHours: number, pets: Pet[], now: Date): Al
 }
 
 export function createDemoData(now: Date): AllotData {
-  const monday = getWeekStart(now);
-  const settings = { weeklyHours: 15, weekStartDate: monday.toISOString() };
+  const monday = getWeekStart(now, DEFAULT_CHECK_IN_DAY);
+  const settings = {
+    weeklyHours: 15,
+    checkInDay: DEFAULT_CHECK_IN_DAY,
+    weekStartDate: monday.toISOString(),
+  };
   const createdAt = settings.weekStartDate;
   const pets: Pet[] = [
     {
@@ -188,15 +209,22 @@ export async function loadAllot(now: Date): Promise<AllotData | null> {
   if (stored === null) return null;
 
   type StoredPet = Omit<Pet, 'weight'> & Partial<Pick<Pet, 'weight'>>;
-  const data: Omit<AllotData, 'setupComplete' | 'pets' | 'weekRecords' | 'tasks'> & {
+  const data: Omit<AllotData, 'settings' | 'setupComplete' | 'pets' | 'weekRecords' | 'tasks'> & {
+    settings: Omit<Settings, 'checkInDay'> & Partial<Pick<Settings, 'checkInDay'>>;
     tasks?: Task[];
     setupComplete?: true;
     pets: StoredPet[];
     weekRecords?: WeekRecord[];
   } = JSON.parse(stored);
-  const weekStartDate = getWeekStart(now).toISOString();
+  const savedSettings = {
+    ...data.settings,
+    checkInDay: data.settings.checkInDay ?? DEFAULT_CHECK_IN_DAY,
+  };
+  const settings = getCurrentWeekSettings(savedSettings, now);
+  const { weekStartDate } = settings;
   const updated: AllotData = {
     ...data,
+    settings,
     pets: data.pets.map((pet) => ({ ...pet, weight: pet.weight ?? legacyPawWeight(pet.isLead) })),
     weekRecords: data.weekRecords ?? [],
     tasks: data.tasks ?? [],
@@ -205,7 +233,9 @@ export async function loadAllot(now: Date): Promise<AllotData | null> {
   if (
     !data.setupComplete ||
     data.tasks == null ||
+    data.settings.checkInDay !== settings.checkInDay ||
     data.settings.weekStartDate !== weekStartDate ||
+    data.settings.weekEndDate !== settings.weekEndDate ||
     !getWeekRecord(updated.weekRecords, weekStartDate) ||
     data.pets.some((pet) => pet.weight == null)
   ) {

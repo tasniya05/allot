@@ -3,7 +3,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 
 import { loadAllot, saveAllot, type AllotData } from './allotStore';
-import { getWeekStart } from './care';
+import { addCalendarDays, getWeekEnd } from './care';
+import { getCurrentWeekSettings } from './weekPlan';
 
 type PenState =
   | { status: 'loading' }
@@ -69,7 +70,8 @@ export function usePen() {
       const date = new Date();
       setState((current) =>
         current.status === 'ready' &&
-        getWeekStart(date).getTime() === getWeekStart(current.date).getTime()
+        getCurrentWeekSettings(current.data.settings, date).weekStartDate ===
+          current.data.settings.weekStartDate
           ? { ...current, date }
           : current,
       );
@@ -89,11 +91,11 @@ export function usePen() {
   return { state, retry, save };
 }
 
-export function formatWeekRange(now: Date): string {
-  const start = getWeekStart(now);
-  const end = new Date(start);
-  end.setDate(end.getDate() + 6);
+export function formatWeekRange(weekStartDate: string, weekEndDate?: string): string {
+  const start = new Date(weekStartDate);
+  const end = addCalendarDays(getWeekEnd(start, weekEndDate), -1);
   const startLabel = start.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+  if (end.getTime() === start.getTime()) return startLabel;
   const endLabel =
     end.getMonth() === start.getMonth()
       ? end.getDate()

@@ -1,7 +1,15 @@
 import { describe, expect, test } from 'vitest';
 
 import type { AllotData, Pet, WeekRecord } from '../allotStore';
-import { finishCheckIn, shouldShowCheckIn, syncCurrentWeek } from '../weekPlan';
+import { getMood, getWeekSummary } from '../care';
+import { getWeekHistory } from '../history';
+import {
+  finishCheckIn,
+  getDueCheckIn,
+  scheduleCheckInDay,
+  shouldShowCheckIn,
+  syncCurrentWeek,
+} from '../weekPlan';
 import { makeLog, makePet, weekStartDate } from './fixtures';
 
 const sunday = new Date(2025, 1, 9, 12);
@@ -12,7 +20,7 @@ const previousWeekStartDate = new Date(2025, 0, 27).toISOString();
 
 function makePen(): AllotData {
   return {
-    settings: { weeklyHours: 15, weekStartDate },
+    settings: { weeklyHours: 15, checkInDay: 'Sunday', weekStartDate },
     pets: [makePet('lion', { isLead: true, weight: 4 }), makePet('fox'), makePet('owl')],
     careLogs: [makeLog('owl', 45)],
     tasks: [],
@@ -107,7 +115,11 @@ describe('Sunday check-in and Monday rollover', () => {
       checkInDone: false,
     };
 
-    expect(rolledOver.settings).toEqual({ weeklyHours: 15, weekStartDate: nextWeekStartDate });
+    expect(rolledOver.settings).toEqual({
+      weeklyHours: 15,
+      checkInDay: 'Sunday',
+      weekStartDate: nextWeekStartDate,
+    });
     expect(rolledOver.pets).toEqual(draft);
     expect(rolledOver.nextWeekPlan).toBeUndefined();
     expect(rolledOver.weekRecords).toEqual([...pastRecords, nextRecord]);
@@ -130,5 +142,89 @@ describe('Sunday check-in and Monday rollover', () => {
     expect(rolledOver.pets).toEqual([...draft, newcomer]);
     expect(rolledOver.weekRecords.slice(0, -1)).toEqual(pastRecords);
     expect(rolledOver.weekRecords.at(-1)?.plannedMinutes.panda).toBeCloseTo(900 * (2 / 7), 10);
+  });
+});
+
+function switchToFriday() {
+  const data = makePen();
+  return { ...data, settings: scheduleCheckInDay(data.settings, 'Friday', midweek) };
+}
+
+describe('rescheduling a check-in', () => {
+  const friday = new Date(2025, 1, 14, 12);
+  const saturday = new Date(2025, 1, 15);
+
+  test('keeps the old week intact, then switches to Friday', () => {
+    const pending = switchToFriday();
+    expect(pending.settings.pendingCheckInDay).toEqual({
+      day: 'Friday',
+      startsOn: nextWeekStartDate,
+    });
+    expect(syncCurrentWeek(pending, sunday).settings).toMatchObject({
+      checkInDay: 'Sunday',
+      weekStartDate,
+    });
+    expect(getDueCheckIn(pending, sunday)).toEqual({ week: weekStartDate, missed: false });
+
+    const first = syncCurrentWeek(pending, nextMonday);
+    expect(first.settings).toMatchObject({
+      checkInDay: 'Friday',
+      weekStartDate: nextWeekStartDate,
+      weekEndDate: saturday.toISOString(),
+    });
+    expect(first.settings.pendingCheckInDay).toBeUndefined();
+    expect(getDueCheckIn(first, nextMonday)).toEqual({ week: weekStartDate, missed: true });
+    expect(getDueCheckIn(first, new Date(2025, 1, 11))).toBeNull();
+    expect(getDueCheckIn(first, friday)).toEqual({ week: nextWeekStartDate, missed: false });
+
+    const regular = syncCurrentWeek(first, saturday);
+    expect(regular.settings.weekStartDate).toBe(saturday.toISOString());
+    expect(regular.settings.weekEndDate).toBeUndefined();
+    expect(getDueCheckIn(regular, saturday)).toEqual({ week: nextWeekStartDate, missed: true });
+    expect(getDueCheckIn(regular, new Date(2025, 1, 16))).toBeNull();
+  });
+
+  test('keeps a scheduled plan for the transition week, then switches the next plan on Saturday', () => {
+    const pending = switchToFriday();
+    const draft = makeDraft(pending.pets);
+    const reviewed = finishCheckIn(pending, draft, weekStartDate, sunday);
+    expect(syncCurrentWeek(reviewed, sunday).pets).toEqual(pending.pets);
+    const first = syncCurrentWeek(reviewed, nextMonday);
+    expect(first.pets).toEqual(draft);
+    expect(getDueCheckIn(first, nextMonday)).toBeNull();
+
+    const checkedIn = finishCheckIn(first, pending.pets, nextWeekStartDate, friday);
+    expect(checkedIn.nextWeekPlan?.weekStartDate).toBe(saturday.toISOString());
+    expect(syncCurrentWeek(checkedIn, friday).pets).toEqual(draft);
+    const rolled = syncCurrentWeek(checkedIn, saturday);
+    expect(rolled.pets).toEqual(pending.pets);
+    expect(rolled.nextWeekPlan).toBeUndefined();
+    expect(getDueCheckIn(rolled, saturday)).toBeNull();
+  });
+
+  test('does not count Saturday care in the shortened transition week', () => {
+    const first = syncCurrentWeek(switchToFriday(), friday);
+    const regular = syncCurrentWeek(first, saturday);
+    const careLogs = [makeLog('owl', 30, friday), makeLog('owl', 45, saturday)];
+    const record = first.weekRecords.at(-1)!;
+    expect(
+      getWeekSummary(record, first.pets, careLogs).entries.find(({ pet }) => pet.id === 'owl')
+        ?.given,
+    ).toBe(30);
+    expect(
+      getWeekHistory({ ...regular, careLogs })
+        .slice(0, 2)
+        .map((week) => week.actualMinutes),
+    ).toEqual([45, 30]);
+    expect(getMood(40, 100, record.weekStartDate, friday, record.weekEndDate)).toBe('hungry');
+  });
+
+  test('selecting the current day again cancels a pending change', () => {
+    const pending = switchToFriday();
+    const settings = scheduleCheckInDay(pending.settings, 'Sunday', sunday);
+    expect(settings.pendingCheckInDay).toBeUndefined();
+    expect(syncCurrentWeek({ ...pending, settings }, nextMonday).settings.checkInDay).toBe(
+      'Sunday',
+    );
   });
 });

@@ -6,12 +6,39 @@ import {
   findPetAboveLead,
   getMood,
   getShares,
+  getWeekStart,
   getWeekSummary,
+  type CheckInDay,
   promotePet,
   setNoLead,
   withNewPet,
 } from '../care';
 import { makeLog, makePet, weekStart, weekStartDate } from './fixtures';
+
+describe('getWeekStart', () => {
+  const boundaries: [CheckInDay, number][] = [
+    ['Monday', 4],
+    ['Tuesday', 5],
+    ['Wednesday', 6],
+    ['Thursday', 7],
+    ['Friday', 8],
+    ['Saturday', 9],
+    ['Sunday', 10],
+  ];
+  test.each(boundaries)('closes the week on %s and starts a new one at midnight', (day, first) => {
+    expect(getWeekStart(new Date(2025, 1, first - 1, 23, 59), day)).toEqual(
+      new Date(2025, 1, first - 7),
+    );
+    expect(getWeekStart(new Date(2025, 1, first), day)).toEqual(new Date(2025, 1, first));
+    expect(getWeekStart(new Date(2025, 1, first + 6, 23, 59), day)).toEqual(
+      new Date(2025, 1, first),
+    );
+  });
+
+  test('defaults to Monday through Sunday', () => {
+    expect(getWeekStart(new Date(2025, 1, 9, 22))).toEqual(weekStart);
+  });
+});
 
 describe('getShares', () => {
   test('gives three equal-paw pets equal shares without a lead', () => {

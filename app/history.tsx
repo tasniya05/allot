@@ -23,7 +23,7 @@ import { FlatList, View } from 'react-native';
 import { CareComparisonBar } from '@/components/CareComparisonBar';
 import { PetSprite } from '@/components/PetSprite';
 import { Screen } from '@/components/ui/Screen';
-import { formatMinutes } from '@/lib/care';
+import { DEFAULT_CHECK_IN_DAY, formatMinutes, type CheckInDay } from '@/lib/care';
 import {
   getEstimateAccuracy,
   getPetTrends,
@@ -102,7 +102,11 @@ export default function HistoryScreen({ showHeader = true }: { showHeader?: bool
               >
                 Where my time went
               </Typography.Heading>
-              {completed.length ? <LastWeeks weeks={completed} /> : <FirstWeek />}
+              {completed.length ? (
+                <LastWeeks weeks={completed} />
+              ) : (
+                <FirstWeek checkInDay={data?.settings.checkInDay ?? DEFAULT_CHECK_IN_DAY} />
+              )}
               {guesses && <Guesses accuracy={guesses} />}
               {weeks.length > 0 && (
                 <Typography.Heading type="h2" className="mt-2 mb-2.5 text-lg font-bold">
@@ -131,12 +135,12 @@ export default function HistoryScreen({ showHeader = true }: { showHeader?: bool
   );
 }
 
-function FirstWeek() {
+function FirstWeek({ checkInDay }: { checkInDay: CheckInDay }) {
   return (
     <Card className="bg-pen-sleep gap-2.5 rounded-[22px] p-5 shadow-none">
       <BookOpen size={23} strokeWidth={1.8} color={penPaint.sleeping} aria-hidden />
       <Typography className="text-pen-sleep-ink text-base font-semibold">
-        Your history starts here. Check back after Sunday.
+        Your history starts here. Check back after {checkInDay}.
       </Typography>
     </Card>
   );

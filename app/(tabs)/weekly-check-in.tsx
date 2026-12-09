@@ -2,11 +2,12 @@ import * as Haptics from 'expo-haptics';
 import { Redirect, router } from 'expo-router';
 import { Button, LinkButton, Skeleton, Spinner, Switch, Typography } from 'heroui-native';
 import { Moon, PawPrint } from 'lucide-react-native';
-import { useRef, useState } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { FlatList, ScrollView, View } from 'react-native';
 
 import { CareComparisonBar } from '@/components/CareComparisonBar';
 import { CheckInCelebration } from '@/components/CheckInCelebration';
+import { CheckInDayDialog, checkInDayNotice } from '@/components/CheckInDayDialog';
 import { PetSprite } from '@/components/PetSprite';
 import { getLeadChangeNotes, ShareEditorFields } from '@/components/ShareEditor';
 import { Screen } from '@/components/ui/Screen';
@@ -18,7 +19,7 @@ import { formatWeekRange } from '@/lib/usePen';
 import {
   checkInDraft,
   finishCheckIn,
-  getCheckInWeek,
+  getDueCheckIn,
   getWeekRecord,
   shouldShowCheckIn,
 } from '@/lib/weekPlan';
@@ -72,39 +73,56 @@ function CheckInEntry({
   save: (data: AllotData) => Promise<void>;
 }) {
   const [startedWeek, setStartedWeek] = useState<string | null>(null);
-  const week = startedWeek ?? (shouldShowCheckIn(data, date) ? getCheckInWeek(date) : null);
-
-  if (week) {
-    return (
-      <CheckInFlow
-        key={week}
-        week={week}
-        data={data}
-        date={date}
-        save={async (next) => {
-          setStartedWeek(week);
-          await save(next);
-        }}
-        onDone={() => {
-          setStartedWeek(null);
-          router.navigate('/');
-        }}
-      />
-    );
-  }
+  const [dayOpen, setDayOpen] = useState(false);
+  const week = startedWeek ?? getDueCheckIn(data, date)?.week;
+  const pending = data.settings.pendingCheckInDay;
+  const currentDone = getWeekRecord(data.weekRecords, data.settings.weekStartDate)?.checkInDone;
+  const nextDay = (currentDone ? pending?.day : undefined) ?? data.settings.checkInDay;
+  const dayLink = (
+    <LinkButton size="sm" className="min-h-11 self-center" onPress={() => setDayOpen(true)}>
+      <LinkButton.Label>Change check-in day</LinkButton.Label>
+    </LinkButton>
+  );
 
   return (
-    <ScrollView contentContainerClassName="mx-auto w-full max-w-[460px] flex-grow justify-center px-5 py-6">
-      <View className="bg-pen-sleep items-center gap-4 rounded-[26px] px-5 py-8">
-        <Moon aria-hidden size={28} strokeWidth={1.8} color={penPaint.sleeping} />
-        <Typography.Heading className="text-pen-sleep-ink text-center text-[29px] leading-9 font-extrabold tracking-[-0.7px]">
-          Next check-in: Sunday
-        </Typography.Heading>
-        <Button size="lg" onPress={() => setStartedWeek(data.settings.weekStartDate)}>
-          <Button.Label>Check in early</Button.Label>
-        </Button>
-      </View>
-    </ScrollView>
+    <>
+      {week ? (
+        <CheckInFlow
+          key={week}
+          week={week}
+          data={data}
+          date={date}
+          dayLink={dayLink}
+          save={async (next) => {
+            setStartedWeek(week);
+            await save(next);
+          }}
+          onDone={() => {
+            setStartedWeek(null);
+            router.navigate('/');
+          }}
+        />
+      ) : (
+        <ScrollView contentContainerClassName="mx-auto w-full max-w-[460px] flex-grow justify-center px-5 py-6">
+          <View className="bg-pen-sleep items-center gap-4 rounded-[26px] px-5 py-8">
+            <Moon aria-hidden size={28} strokeWidth={1.8} color={penPaint.sleeping} />
+            <Typography.Heading className="text-pen-sleep-ink text-center text-[29px] leading-9 font-extrabold tracking-[-0.7px]">
+              Next check-in: {nextDay}
+            </Typography.Heading>
+            {pending && (
+              <Typography className="text-pen-sleep-ink text-center text-sm">
+                {checkInDayNotice(pending.day)}
+              </Typography>
+            )}
+            <Button size="lg" onPress={() => setStartedWeek(data.settings.weekStartDate)}>
+              <Button.Label>Check in early</Button.Label>
+            </Button>
+          </View>
+          {dayLink}
+        </ScrollView>
+      )}
+      {dayOpen && <CheckInDayDialog data={data} save={save} onClose={() => setDayOpen(false)} />}
+    </>
   );
 }
 
@@ -112,16 +130,18 @@ function CheckInFlow({
   data,
   date,
   week,
+  dayLink,
   save,
   onDone,
 }: {
   data: AllotData;
   date: Date;
   week: string;
+  dayLink: ReactNode;
   save: (data: AllotData) => Promise<void>;
   onDone: () => void;
 }) {
-  const [pets, setPets] = useState(() => checkInDraft(data, date, week));
+  const [pets, setPets] = useState(() => checkInDraft(data, week));
   const [step, setStep] = useState(0);
   const [notes, setNotes] = useState<string[]>([]);
   const [warning, setWarning] = useState('');
@@ -208,7 +228,7 @@ function CheckInFlow({
           {HEADINGS[step]}
         </Typography.Heading>
       </View>
-      {step === 0 && <WeekReview data={data} week={week} />}
+      {step === 0 && <WeekReview data={data} week={week} dayLink={dayLink} />}
       {step === 1 && (
         <FlatList
           className="flex-1"
@@ -298,7 +318,15 @@ function CheckInFlow({
   );
 }
 
-function WeekReview({ data, week }: { data: AllotData; week: string }) {
+function WeekReview({
+  data,
+  week,
+  dayLink,
+}: {
+  data: AllotData;
+  week: string;
+  dayLink: ReactNode;
+}) {
   const record = getWeekRecord(data.weekRecords, week);
   const summary = record ? getWeekSummary(record, data.pets, data.careLogs) : null;
   const maxPlanned = Math.max(0, ...Object.values(record?.plannedMinutes ?? {}));
@@ -313,7 +341,7 @@ function WeekReview({ data, week }: { data: AllotData; week: string }) {
           <View className="flex-row items-center gap-2">
             <Moon size={15} strokeWidth={1.8} color={penPaint.sleeping} />
             <Typography className="text-pen-sleep-ink text-sm font-bold">
-              {formatWeekRange(new Date(week))}
+              {formatWeekRange(week, record?.weekEndDate)}
             </Typography>
           </View>
           <Typography className="text-pen-sleep-ink text-base font-semibold">
@@ -330,13 +358,12 @@ function WeekReview({ data, week }: { data: AllotData; week: string }) {
         </View>
       }
       ListFooterComponent={
-        <LinkButton
-          size="sm"
-          className="mt-2 min-h-11 self-center"
-          onPress={() => router.push('/history')}
-        >
-          <LinkButton.Label>See all weeks</LinkButton.Label>
-        </LinkButton>
+        <View className="mt-2 flex-row flex-wrap justify-center gap-x-3">
+          <LinkButton size="sm" className="min-h-11" onPress={() => router.push('/history')}>
+            <LinkButton.Label>See all weeks</LinkButton.Label>
+          </LinkButton>
+          {dayLink}
+        </View>
       }
       ItemSeparatorComponent={() => <View className="h-2" />}
       renderItem={({ item: { pet, planned, given } }) => (

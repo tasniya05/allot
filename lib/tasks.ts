@@ -1,4 +1,5 @@
 import type { AllotData, CareLog, Pet } from './allotStore';
+import { getWeekEnd } from './care';
 
 export const TASK_SIZE_MINUTES = { S: 30, M: 60, L: 120 } as const;
 export type TaskSize = keyof typeof TASK_SIZE_MINUTES;
@@ -96,10 +97,10 @@ export function getDoneThisWeek(
   tasks: readonly Task[],
   petId: string,
   weekStartDate: string,
+  weekEndDate?: string,
 ): Task[] {
   const start = new Date(weekStartDate);
-  const end = new Date(start);
-  end.setDate(end.getDate() + 7);
+  const end = getWeekEnd(start, weekEndDate);
   return tasks
     .filter((task) => {
       if (task.petId !== petId || !task.done || !task.doneAt) return false;

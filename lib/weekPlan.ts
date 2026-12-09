@@ -1,5 +1,48 @@
 import type { AllotData, Pet, Settings, WeekRecord } from './allotStore';
-import { getDayOfWeek, getShares, getWeekStart } from './care';
+import { addCalendarDays, getShares, getWeekEnd, getWeekStart, type CheckInDay } from './care';
+
+// The first week on a new schedule starts when the old week ends, even if
+// that is later than the usual start for the new check-in day.
+function getWeekBounds(date: Date, checkInDay: CheckInDay, startsOn?: string) {
+  const regularStart = getWeekStart(date, checkInDay);
+  const regularEnd = getWeekEnd(regularStart);
+  const start =
+    startsOn !== undefined && regularStart < new Date(startsOn)
+      ? startsOn
+      : regularStart.toISOString();
+  return {
+    weekStartDate: start,
+    weekEndDate: start === regularStart.toISOString() ? undefined : regularEnd.toISOString(),
+  };
+}
+
+export function getCurrentWeekSettings(settings: Settings, date: Date): Settings {
+  const change = settings.pendingCheckInDay;
+  const schedule =
+    change && date >= new Date(change.startsOn)
+      ? {
+          ...settings,
+          checkInDay: change.day,
+          checkInDayStartsOn: change.startsOn,
+          pendingCheckInDay: undefined,
+        }
+      : settings;
+  return { ...schedule, ...getWeekBounds(date, schedule.checkInDay, schedule.checkInDayStartsOn) };
+}
+
+export function scheduleCheckInDay(settings: Settings, day: CheckInDay, date: Date): Settings {
+  const current = getCurrentWeekSettings(settings, date);
+  return {
+    ...current,
+    pendingCheckInDay:
+      day === current.checkInDay
+        ? undefined
+        : {
+            day,
+            startsOn: getWeekEnd(current.weekStartDate, current.weekEndDate).toISOString(),
+          },
+  };
+}
 
 export const MAX_ACTIVE_PETS = 5;
 
@@ -14,6 +57,7 @@ export function snapshotPlan(
 ): WeekRecord {
   return {
     weekStartDate: settings.weekStartDate,
+    ...(settings.weekEndDate && { weekEndDate: settings.weekEndDate }),
     weeklyHours: settings.weeklyHours,
     leadPetId: pets.find((pet) => pet.status === 'active' && pet.isLead)?.id ?? null,
     plannedMinutes: getShares(pets, settings.weeklyHours),
@@ -21,22 +65,27 @@ export function snapshotPlan(
   };
 }
 
-function adjacentWeek(weekStart: Date, offset: -7 | 7) {
-  const date = new Date(weekStart);
-  date.setDate(date.getDate() + offset);
-  return date.toISOString();
-}
-
-export function getCheckInWeek(date: Date) {
-  const monday = getWeekStart(date);
-  return getDayOfWeek(date) === 1 ? adjacentWeek(monday, -7) : monday.toISOString();
+export function getDueCheckIn(data: AllotData, date: Date) {
+  const { weekStartDate, weekEndDate } = getCurrentWeekSettings(data.settings, date);
+  const today = new Date(date);
+  today.setHours(0, 0, 0, 0);
+  if (today.toISOString() === weekStartDate) {
+    const missed = data.weekRecords.find(
+      (record) =>
+        !record.checkInDone &&
+        getWeekEnd(record.weekStartDate, record.weekEndDate).toISOString() === weekStartDate,
+    );
+    if (missed) return { week: missed.weekStartDate, missed: true };
+  }
+  if (today.getTime() === addCalendarDays(getWeekEnd(weekStartDate, weekEndDate), -1).getTime()) {
+    const current = getWeekRecord(data.weekRecords, weekStartDate);
+    if (current && !current.checkInDone) return { week: weekStartDate, missed: false };
+  }
+  return null;
 }
 
 export function shouldShowCheckIn(data: AllotData, date: Date) {
-  const day = getDayOfWeek(date);
-  if (day !== 1 && day !== 7) return false;
-  const record = getWeekRecord(data.weekRecords, getCheckInWeek(date));
-  return Boolean(record && !record.checkInDone);
+  return getDueCheckIn(data, date) !== null;
 }
 
 function applyScheduledPets(pets: Pet[], draft: Pet[]): Pet[] {
@@ -70,7 +119,7 @@ function applyScheduledPets(pets: Pet[], draft: Pet[]): Pet[] {
   }));
 }
 
-export function checkInDraft(data: AllotData, date: Date, week = getCheckInWeek(date)) {
+export function checkInDraft(data: AllotData, week: string) {
   if (!data.nextWeekPlan || week < data.settings.weekStartDate) return data.pets;
   return applyScheduledPets(data.pets, data.nextWeekPlan.pets);
 }
@@ -81,24 +130,27 @@ export function finishCheckIn(
   reviewedWeek: string,
   date: Date,
 ): AllotData {
-  const currentWeek = getWeekStart(date);
+  const currentWeek = getCurrentWeekSettings(data.settings, date);
   const weekRecords = data.weekRecords.map((record) =>
     record.weekStartDate === reviewedWeek && !record.checkInDone
       ? { ...record, checkInDone: true }
       : record,
   );
-  if (reviewedWeek < currentWeek.toISOString())
+  if (reviewedWeek < currentWeek.weekStartDate)
     return { ...data, pets, weekRecords, nextWeekPlan: undefined };
   return {
     ...data,
     weekRecords,
-    nextWeekPlan: { weekStartDate: adjacentWeek(currentWeek, 7), pets },
+    nextWeekPlan: {
+      weekStartDate: getWeekEnd(currentWeek.weekStartDate, currentWeek.weekEndDate).toISOString(),
+      pets,
+    },
   };
 }
 
 export function syncCurrentWeek(data: AllotData, now: Date): AllotData {
-  const weekStartDate = getWeekStart(now).toISOString();
-  const settings = { ...data.settings, weekStartDate };
+  const settings = getCurrentWeekSettings(data.settings, now);
+  const { weekStartDate } = settings;
   const scheduled = data.nextWeekPlan;
   const applyPlan = scheduled && scheduled.weekStartDate <= weekStartDate;
   const pets = applyPlan ? applyScheduledPets(data.pets, scheduled.pets) : data.pets;
