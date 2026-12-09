@@ -3,6 +3,7 @@ import { Button, Spinner, Typography } from 'heroui-native';
 import { useRef, useState } from 'react';
 import { Keyboard, KeyboardAvoidingView, Platform, useWindowDimensions } from 'react-native';
 import { PetFormFields } from '@/components/PetFormFields';
+import { CompanionRemovalActions, type RemovalAction } from '@/components/CompanionRemoval';
 import { Sheet } from '@/components/ui/Sheet';
 import type { Pet } from '@/lib/allotStore';
 import { validateCompanionFields } from '@/lib/companionForm';
@@ -12,11 +13,14 @@ export function EditCompanionSheet({
   pet,
   onSave,
   onClose,
+  onRemove,
 }: {
   pet: Pet;
   onSave: (pet: Pet) => Promise<void>;
   onClose: () => void;
+  onRemove: (action: RemovalAction) => void;
 }) {
+  const [removal, setRemoval] = useState<RemovalAction | null>(null);
   const { id: theme, copy } = useThemePack();
   const { height } = useWindowDimensions();
   const compact = theme !== 'minimal' && height >= 760;
@@ -60,8 +64,11 @@ export function EditCompanionSheet({
 
   return (
     <Sheet
-      isPresented
-      onDismiss={onClose}
+      isPresented={!removal}
+      onDismiss={() => {
+        if (removal) onRemove(removal);
+        else onClose();
+      }}
       isDismissible={!busy}
       snapPoints={compact ? ['half', 'full'] : ['full']}
     >
@@ -81,6 +88,13 @@ export function EditCompanionSheet({
             onIconChange={setIcon}
             showErrors={showErrors}
             disabled={busy}
+          />
+          <CompanionRemovalActions
+            disabled={busy || !!removal}
+            onAction={(action) => {
+              Keyboard.dismiss();
+              setRemoval(action);
+            }}
           />
         </Sheet.Body>
         <Sheet.Footer className="pb-safe-offset-3">

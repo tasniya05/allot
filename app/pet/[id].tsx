@@ -20,6 +20,12 @@ import { useReducedMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { CareLogRow } from '@/components/CareLogRow';
+import {
+  CompanionRemovalActions,
+  CompanionRemovalDialog,
+  type RemovalAction,
+} from '@/components/CompanionRemoval';
+import { deleteCompanion, graduate } from '@/lib/companions';
 import { PetCareHeader } from '@/components/PetCareHeader';
 import type { PetReaction } from '@/components/PetSprite';
 import { PetTasks } from '@/components/PetTasks';
@@ -136,6 +142,7 @@ function PetDetail({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [confirmNap, setConfirmNap] = useState(false);
+  const [removal, setRemoval] = useState<RemovalAction | 'farewell' | null>(null);
   const [taskToFinish, setTaskToFinish] = useState<Task | null>(null);
   const [careEntry, setCareEntry] = useState<{ minutes: number | null; taskId?: string } | null>(
     null,
@@ -287,6 +294,38 @@ function PetDetail({
     );
   }
 
+  function requestRemoval(action: RemovalAction) {
+    setEditOpen(false);
+    setError('');
+    setRemoval(action);
+  }
+
+  function confirmRemoval(action: RemovalAction) {
+    if (action === 'delete') {
+      void update(
+        deleteCompanion(data, pet.id),
+        'Couldn’t delete the companion. Try again.',
+        () => {
+          if (navigation.isFocused()) returnToPen();
+        },
+      );
+      return;
+    }
+    void update(
+      graduate(data, pet.id, new Date()),
+      'Couldn’t move the companion to History. Try again.',
+      () => {
+        setRemoval('farewell');
+      },
+    );
+  }
+
+  function closeRemoval() {
+    setError('');
+    if (removal === 'farewell') returnToPen();
+    setRemoval(null);
+  }
+
   function hibernate() {
     const pets = data.pets.map((entry): Pet =>
       entry.id === pet.id ? { ...entry, status: 'hibernating' } : entry,
@@ -333,229 +372,256 @@ function PetDetail({
 
   return (
     <>
-      <View className="mx-auto w-full max-w-[480px] flex-1 px-5">
-        <FlatList
-          ref={list}
-          renderScrollComponent={renderPetScrollComponent}
-          data={logs}
-          keyExtractor={(log) => log.id}
-          keyboardShouldPersistTaps="handled"
-          keyboardDismissMode="on-drag"
-          showsVerticalScrollIndicator={false}
-          contentContainerStyle={{ paddingBottom: 20 }}
-          ItemSeparatorComponent={() => <View className="h-1.5" />}
-          ListHeaderComponent={
-            <View className="gap-5 pb-2">
-              <PetCareHeader
-                pet={pet}
-                lead={getLeads(data.pets).includes(pet)}
-                mood={mood}
-                care={care}
-                share={share}
-                reaction={reaction}
-                busy={busy || editingCare}
-                onFeed={logPreset}
-                onCustom={openCustom}
-                onEdit={() => setEditOpen(true)}
-              />
-              <PetTasks
-                name={displayName}
-                open={openTasks}
-                done={doneTasks}
-                careLogs={data.careLogs}
-                sleeping={sleeping}
-                busy={busy || editingCare}
-                onAdd={saveTask}
-                onComplete={openFinishSheet}
-                onDelete={removeTask}
-              />
-              <Typography.Heading type="h2" className="text-xl font-extrabold tracking-[-0.35px]">
-                This week’s log
-              </Typography.Heading>
-            </View>
-          }
-          renderItem={({ item }) => (
-            <CareLogRow
-              log={item}
-              taskTitle={
-                item.taskTitle ??
-                (item.taskId
-                  ? data.tasks.find((task) => task.id === item.taskId)?.title
-                  : undefined)
-              }
-              busy={busy || editingCare}
-              isNew={item.id === newLogId}
-              onDelete={() => removeLog(item.id)}
-            />
+      {pet.status === 'graduated' ? (
+        <View className="mx-auto w-full max-w-[480px] gap-3 px-5 pt-6">
+          {!removal && (
+            <>
+              <Typography>{displayName} is in History.</Typography>
+              <Button onPress={() => router.dismissTo('/time-history')}>
+                <Button.Label>See History</Button.Label>
+              </Button>
+            </>
           )}
-          ListEmptyComponent={
-            <View className="border-pen-line flex-row flex-wrap items-center gap-2.5 rounded-[17px] border px-3 py-2">
-              <BookOpen size={18} strokeWidth={1.8} color={penPaint.outline} />
-              <Typography className="text-muted min-w-[100px] flex-1 text-sm">
-                {sleeping && theme === 'pets'
-                  ? 'No care logged before this nap.'
-                  : 'No care logged this week yet.'}
-              </Typography>
-              {!sleeping && (
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  isDisabled={busy || editingCare}
-                  onPress={openCustom}
-                >
-                  <Button.Label>Log care</Button.Label>
-                </Button>
-              )}
-            </View>
-          }
-          ListFooterComponent={
-            <View className="mt-6">
-              {sleeping ? (
-                <Button testID="wake-pet" size="lg" isDisabled={busy} onPress={wake}>
-                  <Sun size={19} strokeWidth={1.8} color={penPaint.onAccent} />
-                  <Button.Label>{copy.wake}</Button.Label>
-                </Button>
-              ) : (
-                <Button
-                  testID="hibernate-pet"
-                  size="lg"
-                  variant="outline"
-                  className="border-pen-line"
-                  isDisabled={busy || editingCare}
-                  onPress={() => {
-                    setError('');
-                    setConfirmNap(true);
-                  }}
-                >
-                  <CompanionRestIcon size={18} strokeWidth={1.8} color={penPaint.sleeping} />
-                  <Button.Label>{copy.hibernate}</Button.Label>
-                </Button>
-              )}
-            </View>
-          }
-        />
-        {!taskToFinish &&
-          (editingCare || undo || (busy && !confirmNap) || (!!error && !confirmNap)) && (
-            <KeyboardStickyView offset={{ opened: bottomInset }}>
-              <View className="bg-background border-pen-line gap-2 border-t pt-2 pb-2">
-                {!!error && !confirmNap && (
-                  <Typography className="text-danger text-sm" accessibilityRole="alert">
-                    {error}
-                  </Typography>
-                )}
-                {careEntry ? (
-                  <>
-                    {custom ? (
-                      <TextField isInvalid={invalid} isDisabled={busy}>
-                        <Label>Minutes of care</Label>
-                        <Input
-                          testID="custom-care-minutes"
-                          className="border-pen-line bg-pen-paper rounded-[16px] border"
-                          autoFocus
-                          value={draft}
-                          onChangeText={(text) => {
-                            setDraft(text);
-                            setInvalid(false);
-                          }}
-                          keyboardType="number-pad"
-                          maxLength={7}
-                        />
-                        {invalid && (
-                          <FieldError>Enter a whole number of minutes above zero.</FieldError>
-                        )}
-                      </TextField>
-                    ) : (
-                      <Typography className="text-sm font-semibold">
-                        {`${careEntry.minutes} minutes of care`}
-                      </Typography>
-                    )}
-                    {openTasks.length > 0 && (
-                      <View className="gap-1">
-                        <Typography className="text-muted text-sm font-medium">What on?</Typography>
-                        <ScrollView
-                          horizontal
-                          keyboardShouldPersistTaps="handled"
-                          contentContainerStyle={{ gap: 6, paddingVertical: 2 }}
-                        >
-                          {[{ id: undefined, title: 'None' }, ...openTasks].map(({ id, title }) => {
-                            const selected = careEntry.taskId === id;
-                            return (
-                              <Button
-                                key={id ?? 'none'}
-                                size="sm"
-                                variant={selected ? 'primary' : 'outline'}
-                                className="max-w-[225px] rounded-full"
-                                accessibilityLabel={title}
-                                accessibilityState={{ selected }}
-                                isDisabled={busy}
-                                onPress={() => {
-                                  if (selected) return;
-                                  setCareEntry({ ...careEntry, taskId: id });
-                                  void Haptics.selectionAsync();
-                                }}
-                              >
-                                <Button.Label className="shrink" numberOfLines={1}>
-                                  {title}
-                                </Button.Label>
-                              </Button>
-                            );
-                          })}
-                        </ScrollView>
-                      </View>
-                    )}
-                    <View className="flex-row flex-wrap justify-end gap-2">
-                      <Button
-                        variant="ghost"
-                        isDisabled={busy}
-                        onPress={() => {
-                          Keyboard.dismiss();
-                          setError('');
-                          setCareEntry(null);
-                        }}
-                      >
-                        <Button.Label>Cancel</Button.Label>
-                      </Button>
-                      <Button
-                        testID={custom ? 'submit-custom-care' : 'submit-preset-care'}
-                        isDisabled={busy}
-                        onPress={submitCare}
-                      >
-                        {busy && <Spinner size="sm" color={penPaint.onAccent} />}
-                        <Button.Label>Log care</Button.Label>
-                      </Button>
-                    </View>
-                  </>
-                ) : (
-                  <View className="flex-row items-center justify-between gap-2">
-                    {busy ? (
-                      <View className="flex-row items-center gap-2">
-                        <Spinner size="sm" />
-                        <Typography className="text-muted text-sm">Saving…</Typography>
-                      </View>
-                    ) : undo ? (
-                      <Typography className="text-muted text-sm" accessibilityLiveRegion="polite">
-                        Care logged
-                      </Typography>
-                    ) : null}
-                    {undo && (
-                      <Button
-                        testID="undo-care"
-                        variant="ghost"
-                        size="sm"
-                        isDisabled={busy}
-                        onPress={() => {
-                          if (Date.now() < undo.until) removeLog(undo.id);
-                        }}
-                      >
-                        <Button.Label>Undo</Button.Label>
-                      </Button>
-                    )}
-                  </View>
+        </View>
+      ) : (
+        <View className="mx-auto w-full max-w-[480px] flex-1 px-5">
+          <FlatList
+            ref={list}
+            renderScrollComponent={renderPetScrollComponent}
+            data={logs}
+            keyExtractor={(log) => log.id}
+            keyboardShouldPersistTaps="handled"
+            keyboardDismissMode="on-drag"
+            showsVerticalScrollIndicator={false}
+            contentContainerStyle={{ paddingBottom: 20 }}
+            ItemSeparatorComponent={() => <View className="h-1.5" />}
+            ListHeaderComponent={
+              <View className="gap-5 pb-2">
+                <PetCareHeader
+                  pet={pet}
+                  lead={getLeads(data.pets).includes(pet)}
+                  mood={mood}
+                  care={care}
+                  share={share}
+                  reaction={reaction}
+                  busy={busy || editingCare}
+                  onFeed={logPreset}
+                  onCustom={openCustom}
+                  onEdit={() => setEditOpen(true)}
+                />
+                <PetTasks
+                  name={displayName}
+                  open={openTasks}
+                  done={doneTasks}
+                  careLogs={data.careLogs}
+                  sleeping={sleeping}
+                  busy={busy || editingCare}
+                  onAdd={saveTask}
+                  onComplete={openFinishSheet}
+                  onDelete={removeTask}
+                />
+                <Typography.Heading type="h2" className="text-xl font-extrabold tracking-[-0.35px]">
+                  This week’s log
+                </Typography.Heading>
+              </View>
+            }
+            renderItem={({ item }) => (
+              <CareLogRow
+                log={item}
+                taskTitle={
+                  item.taskTitle ??
+                  (item.taskId
+                    ? data.tasks.find((task) => task.id === item.taskId)?.title
+                    : undefined)
+                }
+                busy={busy || editingCare}
+                isNew={item.id === newLogId}
+                onDelete={() => removeLog(item.id)}
+              />
+            )}
+            ListEmptyComponent={
+              <View className="border-pen-line flex-row flex-wrap items-center gap-2.5 rounded-[17px] border px-3 py-2">
+                <BookOpen size={18} strokeWidth={1.8} color={penPaint.outline} />
+                <Typography className="text-muted min-w-[100px] flex-1 text-sm">
+                  {sleeping && theme === 'pets'
+                    ? 'No care logged before this nap.'
+                    : 'No care logged this week yet.'}
+                </Typography>
+                {!sleeping && (
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    isDisabled={busy || editingCare}
+                    onPress={openCustom}
+                  >
+                    <Button.Label>Log care</Button.Label>
+                  </Button>
                 )}
               </View>
-            </KeyboardStickyView>
-          )}
-      </View>
+            }
+            ListFooterComponent={
+              <View className="mt-6 gap-5">
+                {sleeping ? (
+                  <Button testID="wake-pet" size="lg" isDisabled={busy} onPress={wake}>
+                    <Sun size={19} strokeWidth={1.8} color={penPaint.onAccent} />
+                    <Button.Label>{copy.wake}</Button.Label>
+                  </Button>
+                ) : (
+                  <Button
+                    testID="hibernate-pet"
+                    size="lg"
+                    variant="outline"
+                    className="border-pen-line"
+                    isDisabled={busy || editingCare}
+                    onPress={() => {
+                      setError('');
+                      setConfirmNap(true);
+                    }}
+                  >
+                    <CompanionRestIcon size={18} strokeWidth={1.8} color={penPaint.sleeping} />
+                    <Button.Label>{copy.hibernate}</Button.Label>
+                  </Button>
+                )}
+                <CompanionRemovalActions disabled={busy || editingCare} onAction={requestRemoval} />
+              </View>
+            }
+          />
+          {!taskToFinish &&
+            !removal &&
+            (editingCare || undo || (busy && !confirmNap) || (!!error && !confirmNap)) && (
+              <KeyboardStickyView offset={{ opened: bottomInset }}>
+                <View className="bg-background border-pen-line gap-2 border-t pt-2 pb-2">
+                  {!!error && !confirmNap && (
+                    <Typography className="text-danger text-sm" accessibilityRole="alert">
+                      {error}
+                    </Typography>
+                  )}
+                  {careEntry ? (
+                    <>
+                      {custom ? (
+                        <TextField isInvalid={invalid} isDisabled={busy}>
+                          <Label>Minutes of care</Label>
+                          <Input
+                            testID="custom-care-minutes"
+                            className="border-pen-line bg-pen-paper rounded-[16px] border"
+                            autoFocus
+                            value={draft}
+                            onChangeText={(text) => {
+                              setDraft(text);
+                              setInvalid(false);
+                            }}
+                            keyboardType="number-pad"
+                            maxLength={7}
+                          />
+                          {invalid && (
+                            <FieldError>Enter a whole number of minutes above zero.</FieldError>
+                          )}
+                        </TextField>
+                      ) : (
+                        <Typography className="text-sm font-semibold">
+                          {`${careEntry.minutes} minutes of care`}
+                        </Typography>
+                      )}
+                      {openTasks.length > 0 && (
+                        <View className="gap-1">
+                          <Typography className="text-muted text-sm font-medium">
+                            What on?
+                          </Typography>
+                          <ScrollView
+                            horizontal
+                            keyboardShouldPersistTaps="handled"
+                            contentContainerStyle={{ gap: 6, paddingVertical: 2 }}
+                          >
+                            {[{ id: undefined, title: 'None' }, ...openTasks].map(
+                              ({ id, title }) => {
+                                const selected = careEntry.taskId === id;
+                                return (
+                                  <Button
+                                    key={id ?? 'none'}
+                                    size="sm"
+                                    variant={selected ? 'primary' : 'outline'}
+                                    className="max-w-[225px] rounded-full"
+                                    accessibilityLabel={title}
+                                    accessibilityState={{ selected }}
+                                    isDisabled={busy}
+                                    onPress={() => {
+                                      if (selected) return;
+                                      setCareEntry({ ...careEntry, taskId: id });
+                                      void Haptics.selectionAsync();
+                                    }}
+                                  >
+                                    <Button.Label className="shrink" numberOfLines={1}>
+                                      {title}
+                                    </Button.Label>
+                                  </Button>
+                                );
+                              },
+                            )}
+                          </ScrollView>
+                        </View>
+                      )}
+                      <View className="flex-row flex-wrap justify-end gap-2">
+                        <Button
+                          variant="ghost"
+                          isDisabled={busy}
+                          onPress={() => {
+                            Keyboard.dismiss();
+                            setError('');
+                            setCareEntry(null);
+                          }}
+                        >
+                          <Button.Label>Cancel</Button.Label>
+                        </Button>
+                        <Button
+                          testID={custom ? 'submit-custom-care' : 'submit-preset-care'}
+                          isDisabled={busy}
+                          onPress={submitCare}
+                        >
+                          {busy && <Spinner size="sm" color={penPaint.onAccent} />}
+                          <Button.Label>Log care</Button.Label>
+                        </Button>
+                      </View>
+                    </>
+                  ) : (
+                    <View className="flex-row items-center justify-between gap-2">
+                      {busy ? (
+                        <View className="flex-row items-center gap-2">
+                          <Spinner size="sm" />
+                          <Typography className="text-muted text-sm">Saving…</Typography>
+                        </View>
+                      ) : undo ? (
+                        <Typography className="text-muted text-sm" accessibilityLiveRegion="polite">
+                          Care logged
+                        </Typography>
+                      ) : null}
+                      {undo && (
+                        <Button
+                          testID="undo-care"
+                          variant="ghost"
+                          size="sm"
+                          isDisabled={busy}
+                          onPress={() => {
+                            if (Date.now() < undo.until) removeLog(undo.id);
+                          }}
+                        >
+                          <Button.Label>Undo</Button.Label>
+                        </Button>
+                      )}
+                    </View>
+                  )}
+                </View>
+              </KeyboardStickyView>
+            )}
+        </View>
+      )}
+      <CompanionRemovalDialog
+        action={removal}
+        pet={pet}
+        busy={busy}
+        error={error}
+        onClose={closeRemoval}
+        onConfirm={confirmRemoval}
+      />
       {editOpen && (
         <EditCompanionSheet
           pet={pet}
@@ -566,6 +632,7 @@ function PetDetail({
             })
           }
           onClose={() => setEditOpen(false)}
+          onRemove={requestRemoval}
         />
       )}
       <TaskFinishSheet

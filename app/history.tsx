@@ -5,6 +5,7 @@ import {
   Card,
   PressableFeedback,
   Skeleton,
+  Spinner,
   Typography,
   useThemeColor,
 } from 'heroui-native';
@@ -14,8 +15,12 @@ import {
   CompanionRestIcon,
   CompanionWeightIcon,
 } from '@/components/CompanionMarks';
-import { useMemo, useState } from 'react';
-import { FlatList, View } from 'react-native';
+import { useMemo, useRef, useState } from 'react';
+import { SectionList, View } from 'react-native';
+import { FadeOut } from 'react-native-reanimated';
+import { AnimatedView } from '@/components/ui/primitives/AnimatedView';
+import { restore } from '@/lib/companions';
+import { getDisplayName } from '@/lib/themes';
 
 import { CareComparisonBar } from '@/components/CareComparisonBar';
 import { PetSprite } from '@/components/PetSprite';
@@ -23,6 +28,7 @@ import { Screen } from '@/components/ui/Screen';
 import { DEFAULT_CHECK_IN_DAY, formatMinutes, type CheckInDay } from '@/lib/care';
 import {
   getEstimateAccuracy,
+  getGraduatedCompanions,
   getPetTrends,
   getWeekHistory,
   type HistoryPet,
@@ -40,14 +46,43 @@ const weekDateWithYear = new Intl.DateTimeFormat('en-GB', {
   year: 'numeric',
 });
 
+type GraduatedCompanion = ReturnType<typeof getGraduatedCompanions>[number];
+type HistoryItem = HistoryWeek | GraduatedCompanion;
+
 export default function HistoryScreen({ showHeader = true }: { showHeader?: boolean }) {
-  const { state, data, retry } = usePenSession();
+  const { state, data, retry, saveDisplayedPen } = usePenSession();
+  const { id: theme } = useThemePack();
+  const restoring = useRef(false);
+  const [pendingId, setPendingId] = useState<string | null>(null);
+  const [failedId, setFailedId] = useState<string | null>(null);
   const [background, foreground] = useThemeColor(['background', 'foreground']);
   const weeks = useMemo(() => (data ? getWeekHistory(data) : []), [data]);
   const guesses = useMemo(() => (data ? getEstimateAccuracy(data) : null), [data]);
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
+  const graduates = useMemo(() => (data ? getGraduatedCompanions(data, weeks) : []), [data, weeks]);
+  const sections = [
+    { title: 'Graduated', data: graduates },
+    { title: 'Weeks', data: weeks },
+  ].filter((section) => section.data.length > 0);
   const completed = weeks.filter((week) => !week.isCurrent).slice(0, 4);
   const newestYear = weeks[0] ? new Date(weeks[0].weekStartDate).getFullYear() : 0;
+
+  async function bringBack(id: string) {
+    if (!data || restoring.current) return;
+    restoring.current = true;
+    setPendingId(id);
+    setFailedId(null);
+    try {
+      await saveDisplayedPen(restore(data, id));
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    } catch {
+      setFailedId(id);
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+    } finally {
+      restoring.current = false;
+      setPendingId(null);
+    }
+  }
 
   return (
     <Screen>
@@ -85,12 +120,18 @@ export default function HistoryScreen({ showHeader = true }: { showHeader?: bool
           </Button>
         </View>
       ) : (
-        <FlatList
+        <SectionList<HistoryItem>
           className="mx-auto w-full max-w-[460px] flex-1"
           contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 12, paddingBottom: 28 }}
           showsVerticalScrollIndicator={false}
-          data={weeks}
-          keyExtractor={(week) => week.weekStartDate}
+          sections={sections}
+          stickySectionHeadersEnabled={false}
+          keyExtractor={(item) => ('pet' in item ? item.pet.id : item.weekStartDate)}
+          renderSectionHeader={({ section }) => (
+            <Typography.Heading type="h2" className="mt-5 mb-2.5 text-lg font-bold">
+              {section.title}
+            </Typography.Heading>
+          )}
           ItemSeparatorComponent={() => <View className="h-2.5" />}
           ListHeaderComponent={
             <View className="gap-4">
@@ -106,14 +147,47 @@ export default function HistoryScreen({ showHeader = true }: { showHeader?: bool
                 <FirstWeek checkInDay={data?.settings.checkInDay ?? DEFAULT_CHECK_IN_DAY} />
               )}
               {guesses && <Guesses accuracy={guesses} />}
-              {weeks.length > 0 && (
-                <Typography.Heading type="h2" className="mt-2 mb-2.5 text-lg font-bold">
-                  Weeks
-                </Typography.Heading>
-              )}
             </View>
           }
-          renderItem={({ item: week }) => {
+          renderItem={({ item }) => {
+            if ('pet' in item) {
+              const { pet, totalMinutes, weeksCaredFor } = item;
+              const name = getDisplayName(pet, theme);
+              return (
+                <AnimatedView exiting={FadeOut.duration(160)}>
+                  <Card className={`${cardClass} gap-3`}>
+                    <View className="flex-row items-center gap-3">
+                      <PetSprite animal={pet.animal} identity={pet} size={48} />
+                      <View className="flex-1">
+                        <Typography className="font-bold">{name}</Typography>
+                        {theme !== 'minimal' && (
+                          <Typography className="text-muted text-sm">{pet.lifeArea}</Typography>
+                        )}
+                        <Typography className="text-muted text-sm">
+                          {`${formatMinutes(totalMinutes)} given · ${weeksCaredFor} ${weeksCaredFor === 1 ? 'week' : 'weeks'} cared for`}
+                        </Typography>
+                      </View>
+                    </View>
+                    {failedId === pet.id && (
+                      <Typography className="text-danger text-sm" accessibilityRole="alert">
+                        Couldn’t bring back {name}. Try again.
+                      </Typography>
+                    )}
+                    <Button
+                      className="self-start"
+                      variant="outline"
+                      isDisabled={pendingId !== null}
+                      onPress={() => void bringBack(pet.id)}
+                      accessibilityLabel={`Bring back ${name}`}
+                    >
+                      {pendingId === pet.id && <Spinner size="sm" />}
+                      <Button.Label>Bring back</Button.Label>
+                    </Button>
+                  </Card>
+                </AnimatedView>
+              );
+            }
+            const week = item;
             const open = expanded[week.weekStartDate] ?? week.isCurrent;
             return (
               <WeekCard

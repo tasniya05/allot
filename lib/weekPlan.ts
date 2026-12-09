@@ -59,7 +59,10 @@ export function snapshotPlan(
     weekStartDate: settings.weekStartDate,
     ...(settings.weekEndDate && { weekEndDate: settings.weekEndDate }),
     weeklyHours: settings.weeklyHours,
-    plannedMinutes: getShares(pets, settings.weeklyHours),
+    plannedMinutes: getShares(
+      pets.filter((pet) => pet.status !== 'graduated'),
+      settings.weeklyHours,
+    ),
     checkInDone,
   };
 }
@@ -91,7 +94,9 @@ function applyScheduledPets(pets: Pet[], draft: Pet[]): Pet[] {
   const byId = new Map(draft.map((pet) => [pet.id, pet]));
   const merged = pets.map((pet) => {
     const planned = byId.get(pet.id);
-    return planned ? { ...pet, status: planned.status, weight: planned.weight } : pet;
+    return planned && pet.status !== 'graduated' && planned.status !== 'graduated'
+      ? { ...pet, status: planned.status, weight: planned.weight }
+      : pet;
   });
   // Preserve pets added after the check-in. If needed, defer planned wakes to keep five spots.
   const awake = merged.filter((pet) => pet.status === 'active');
@@ -108,8 +113,11 @@ function applyScheduledPets(pets: Pet[], draft: Pet[]): Pet[] {
 }
 
 export function checkInDraft(data: AllotData, week: string) {
-  if (!data.nextWeekPlan || week < data.settings.weekStartDate) return data.pets;
-  return applyScheduledPets(data.pets, data.nextWeekPlan.pets);
+  const pets =
+    !data.nextWeekPlan || week < data.settings.weekStartDate
+      ? data.pets
+      : applyScheduledPets(data.pets, data.nextWeekPlan.pets);
+  return pets.filter((pet) => pet.status !== 'graduated');
 }
 
 export function finishCheckIn(
@@ -125,7 +133,12 @@ export function finishCheckIn(
       : record,
   );
   if (reviewedWeek < currentWeek.weekStartDate)
-    return { ...data, pets, weekRecords, nextWeekPlan: undefined };
+    return {
+      ...data,
+      pets: applyScheduledPets(data.pets, pets),
+      weekRecords,
+      nextWeekPlan: undefined,
+    };
   return {
     ...data,
     weekRecords,
@@ -143,7 +156,9 @@ export function syncCurrentWeek(data: AllotData, now: Date): AllotData {
   const applyPlan = scheduled && scheduled.weekStartDate <= weekStartDate;
   const pets = applyPlan ? applyScheduledPets(data.pets, scheduled.pets) : data.pets;
   const current = getWeekRecord(data.weekRecords, weekStartDate);
-  const snapshot = snapshotPlan(settings, pets, current?.checkInDone);
+  const snapshot = current?.preservePlan
+    ? current
+    : snapshotPlan(settings, pets, current?.checkInDone);
   return {
     ...data,
     settings,

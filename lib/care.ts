@@ -36,7 +36,9 @@ export function getWeekSummary(
     (entry) =>
       entry.given > 0 && entries.every((other) => entry === other || entry.given > other.given),
   );
-  const [leadId, ...coLeadIds] = getPlannedLeadIds(record.plannedMinutes);
+  const [leadId, ...coLeadIds] = getPlannedLeadIds(
+    Object.fromEntries(entries.map(({ pet, planned }) => [pet.id, planned])),
+  );
   const lead = coLeadIds.length === 0 ? pets.find((pet) => pet.id === leadId) : undefined;
   return {
     entries,

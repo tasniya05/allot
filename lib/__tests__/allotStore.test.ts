@@ -103,3 +103,18 @@ test('keeps pet and plant names separate through a reload', async () => {
   expect(saved).toContain('"plantName":"Sunny"');
   expect(saved).toContain('"plantName":""');
 });
+
+test('loads graduated companions alongside legacy active and napping companions', async () => {
+  const now = new Date(2025, 1, 5);
+  const graduated = makePet('lion', { status: 'graduated', graduatedAt: now.toISOString() });
+  const awake = makePet('fox');
+  const napping = makePet('owl', { status: 'hibernating' });
+  const data = createSetupData(10, [graduated, awake, napping], now);
+  vi.mocked(AsyncStorage.getItem).mockResolvedValue(JSON.stringify(data));
+
+  const loaded = await loadAllot(now);
+  expect(loaded?.pets).toEqual(
+    [graduated, awake, napping].map((pet) => ({ ...pet, plantName: '' })),
+  );
+  expect(loaded?.weekRecords[0].plannedMinutes).toEqual({ fox: 600, owl: 0 });
+});

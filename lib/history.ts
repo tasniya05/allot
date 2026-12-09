@@ -42,7 +42,8 @@ export function recordHistoryNames(
       const identity = details.get(petId);
       if (
         identity &&
-        (!petDetails[petId] || record.weekStartDate === data.settings.weekStartDate)
+        (!petDetails[petId] ||
+          (!record.preservePlan && record.weekStartDate === data.settings.weekStartDate))
       ) {
         petDetails[petId] = identity;
       }
@@ -134,6 +135,27 @@ export function getWeekHistory(data: AllotData): HistoryWeek[] {
       finishedTasks,
     };
   });
+}
+
+export function getGraduatedCompanions(data: AllotData, weeks: readonly HistoryWeek[]) {
+  const minutes = new Map<string, number>();
+  for (const log of data.careLogs) {
+    minutes.set(log.petId, (minutes.get(log.petId) ?? 0) + log.minutes);
+  }
+  const caredWeeks = new Map<string, number>();
+  for (const week of weeks) {
+    for (const pet of week.pets) {
+      if (pet.actualMinutes > 0) caredWeeks.set(pet.petId, (caredWeeks.get(pet.petId) ?? 0) + 1);
+    }
+  }
+  return data.pets
+    .filter((pet) => pet.status === 'graduated')
+    .sort((a, b) => (b.graduatedAt ?? '').localeCompare(a.graduatedAt ?? ''))
+    .map((pet) => ({
+      pet,
+      totalMinutes: minutes.get(pet.id) ?? 0,
+      weeksCaredFor: caredWeeks.get(pet.id) ?? 0,
+    }));
 }
 
 export function getPetTrends(completedWeeks: readonly HistoryWeek[]) {

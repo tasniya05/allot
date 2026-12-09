@@ -341,7 +341,7 @@ function WeekReview({
   const summary = record
     ? getWeekSummary(
         record,
-        data.pets,
+        data.pets.filter((pet) => pet.status !== 'graduated'),
         data.careLogs,
         {
           companion: copy.companion,
@@ -350,7 +350,7 @@ function WeekReview({
         theme,
       )
     : null;
-  const maxPlanned = Math.max(0, ...Object.values(record?.plannedMinutes ?? {}));
+  const maxPlanned = Math.max(0, ...(summary?.entries.map(({ planned }) => planned) ?? []));
   return (
     <FlatList
       className="flex-1"

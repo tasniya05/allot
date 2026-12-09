@@ -47,7 +47,8 @@ export interface Pet {
   animal: Animal;
   icon?: CompanionIcon;
   lifeArea: string;
-  status: 'active' | 'hibernating';
+  status: 'active' | 'hibernating' | 'graduated';
+  graduatedAt?: string;
   weight: PawWeight;
   createdAt: string;
 }
@@ -70,6 +71,7 @@ export interface WeekRecord {
   weeklyHours: number;
   plannedMinutes: Record<string, number>;
   checkInDone: boolean;
+  preservePlan?: true;
   petDetails?: Record<string, PetIdentity>;
 }
 
