@@ -1,6 +1,6 @@
 import * as Haptics from 'expo-haptics';
 import { Stack, router, useFocusEffect } from 'expo-router';
-import { Button, PressableFeedback, Skeleton, Typography } from 'heroui-native';
+import { Button, PressableFeedback, Skeleton, Typography, useToast } from 'heroui-native';
 import { CalendarDays, CloudAlert, Moon, PawPrint, Plus } from 'lucide-react-native';
 import { useCallback, useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { ScrollView, View } from 'react-native';
@@ -73,6 +73,7 @@ export default function PenScreen() {
   const { state, retry, save, data, demo, setDemo, saveDisplayedPen, newPetId, setNewPetId } =
     usePenSession();
   const [helloId, setHelloId] = useState<string | null>(null);
+  const { toast } = useToast();
   const { bubble, showPettingSpeech } = usePettingSpeech();
   const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
   const viewportHeight = useRef(0);
@@ -113,6 +114,18 @@ export default function PenScreen() {
       .sort((a, b) => Number(b.isLead) - Number(a.isLead)) ?? [];
   const sleeping = data?.pets.filter((pet) => pet.status === 'hibernating') ?? [];
   const shares = data ? getShares(data.pets, data.settings.weeklyHours) : {};
+  const maxShare = Math.max(0, ...active.map((pet) => shares[pet.id]));
+  const atCapacity = active.length >= MAX_ACTIVE_PETS;
+
+  function addPet() {
+    if (atCapacity) {
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      toast.show({ id: 'pet-limit', label: PET_LIMIT_MESSAGE });
+      return;
+    }
+    router.push('/add-pet');
+  }
+
   const care = data
     ? Object.fromEntries(
         data.pets.map((pet) => [
@@ -146,8 +159,8 @@ export default function PenScreen() {
         className="flex-1"
         showsVerticalScrollIndicator={false}
       >
-        <View className="mx-auto w-full max-w-[552px] px-5 pt-5 pb-7">
-          <View className="mb-[19px] flex-row flex-wrap items-center justify-between gap-2">
+        <View className="mx-auto w-full max-w-[552px] px-5 pt-3 pb-5">
+          <View className="mb-3 flex-row flex-wrap items-center justify-between gap-2">
             <View className="flex-row items-center gap-2">
               <View
                 className="bg-pen-rose-wash size-9 items-center justify-center rounded-[13px]"
@@ -179,10 +192,10 @@ export default function PenScreen() {
 
           {state.status === 'loading' && (
             <View className="gap-3" accessibilityLabel="Loading the pen">
-              <Skeleton className="h-[161px] rounded-[26px]" />
-              <Skeleton className="mt-10 h-[123px] rounded-[21px]" />
-              <Skeleton className="h-[106px] rounded-[21px]" />
-              <Skeleton className="h-[106px] rounded-[21px]" />
+              <Skeleton className="h-[82px] rounded-[22px]" />
+              <Skeleton className="mt-10 h-[80px] rounded-[17px]" />
+              <Skeleton className="h-[80px] rounded-[17px]" />
+              <Skeleton className="h-[80px] rounded-[17px]" />
             </View>
           )}
           {state.status === 'error' && (
@@ -205,16 +218,22 @@ export default function PenScreen() {
                 <PressableFeedback
                   testID="weekly-check-in-banner"
                   accessibilityRole="button"
-                  className="bg-pen-sleep mb-3 min-h-12 flex-row items-center justify-between rounded-[18px] px-4 py-2.5"
+                  className="bg-pen-sleep mb-2 min-h-11 flex-row items-center gap-2 rounded-[17px] px-4 py-2"
                   onPress={() => router.navigate('/weekly-check-in')}
                 >
+                  <Moon size={16} strokeWidth={1.8} color={penPaint.sleeping} />
                   <Typography className="text-pen-sleep-ink flex-1 text-base font-bold">
-                    It&apos;s check-in time 🌙
+                    It&apos;s check-in time
                   </Typography>
                 </PressableFeedback>
               )}
-              <WeeklyCare remaining={remaining} weeklyHours={data.settings.weeklyHours} />
-              <View className="mt-6 mb-2.5 flex-row flex-wrap items-center justify-between gap-2">
+              <WeeklyCare
+                remaining={remaining}
+                weeklyHours={data.settings.weeklyHours}
+                pets={[...active, ...sleeping]}
+                care={care}
+              />
+              <View className="mt-3 mb-1.5 flex-row flex-wrap items-center justify-between gap-2">
                 <Typography.Heading
                   type="h2"
                   className="text-[25px] leading-8 font-extrabold tracking-[-0.85px]"
@@ -225,25 +244,25 @@ export default function PenScreen() {
                   <Typography className="text-muted text-[12px] font-semibold">
                     {active.length} active
                   </Typography>
-                  {active.length < MAX_ACTIVE_PETS && (
-                    <Button
-                      testID="add-pet"
-                      isIconOnly
-                      className="size-11"
-                      accessibilityLabel="Add a pet"
-                      onPress={() => router.push('/add-pet')}
-                    >
-                      <Plus size={21} strokeWidth={1.8} color={penPaint.cream} />
-                    </Button>
-                  )}
+                  <Button
+                    testID="add-pet"
+                    isIconOnly
+                    variant={atCapacity ? 'ghost' : 'primary'}
+                    className={atCapacity ? 'size-11 bg-neutral-200' : 'size-11'}
+                    accessibilityLabel="Add a pet"
+                    onPress={addPet}
+                  >
+                    <Plus
+                      size={21}
+                      strokeWidth={1.8}
+                      color={atCapacity ? penPaint.outline : penPaint.cream}
+                    />
+                  </Button>
                 </View>
               </View>
-              {active.length >= MAX_ACTIVE_PETS && (
-                <Typography className="text-muted mb-3 text-sm">{PET_LIMIT_MESSAGE}</Typography>
-              )}
               {active.length ? (
                 <View
-                  className="gap-2.5"
+                  className="gap-1.5"
                   onLayout={({ nativeEvent }) => {
                     const { y, height } = nativeEvent.layout;
                     activeListBottom.current = y + height;
@@ -260,6 +279,7 @@ export default function PenScreen() {
                         pet={pet}
                         care={care[pet.id]}
                         share={shares[pet.id]}
+                        maxShare={maxShare}
                         mood={getMood(
                           care[pet.id],
                           shares[pet.id],
@@ -286,7 +306,7 @@ export default function PenScreen() {
                 </View>
               )}
               {!!sleeping.length && (
-                <View className="mt-6 gap-2">
+                <View className="mt-3 gap-1.5">
                   <View className="flex-row items-center gap-2">
                     <Moon size={15} strokeWidth={1.8} color={penPaint.sleeping} />
                     <Typography.Heading

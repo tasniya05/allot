@@ -13,12 +13,14 @@ export function CareComparisonBar({
   given,
   maxPlanned,
   sleeping = false,
+  compact = false,
 }: {
   animal?: Animal;
   planned: number;
   given: number;
   maxPlanned: number;
   sleeping?: boolean;
+  compact?: boolean;
 }) {
   const { planWidth, fillWidth, extraWidth, extraMinutes, clipped } = getBarLayout(
     planned,
@@ -29,9 +31,9 @@ export function CareComparisonBar({
   const extra = animal ? careExtraPaint[animal] : penPaint.ink;
 
   return (
-    <View className="gap-1.5">
+    <View className={compact ? 'gap-0.5' : 'gap-1.5'}>
       {(planWidth > 0 || extraWidth > 0) && (
-        <View aria-hidden className="h-2 flex-row">
+        <View aria-hidden className={`${compact ? 'h-1.5' : 'h-2'} flex-row`}>
           <View
             className="bg-pen-track h-full"
             style={{
@@ -77,15 +79,42 @@ export function CareComparisonBar({
           )}
         </View>
       )}
-      <View className="flex-row flex-wrap items-baseline gap-x-2 gap-y-0.5">
-        <Typography className={`text-xs ${sleeping ? 'text-pen-sleep-ink' : 'text-muted'}`}>
-          {`Planned ${formatMinutes(planned)} · Gave ${formatMinutes(given)}`}
+      <View
+        className={`flex-row flex-wrap gap-x-2 gap-y-0.5 ${compact ? 'min-h-[18px] items-center' : 'items-baseline'}`}
+      >
+        <Typography
+          className={
+            compact
+              ? 'text-muted text-[11px] leading-4 font-semibold tabular-nums'
+              : `text-xs ${sleeping ? 'text-pen-sleep-ink' : 'text-muted'}`
+          }
+          accessibilityLabel={
+            compact
+              ? `Gave ${formatMinutes(given)} of ${formatMinutes(planned)} planned`
+              : undefined
+          }
+        >
+          {compact
+            ? `${formatMinutes(given)} / ${formatMinutes(planned)}`
+            : `Planned ${formatMinutes(planned)} · Gave ${formatMinutes(given)}`}
         </Typography>
-        {extraMinutes > 0 && (
-          <Typography className="text-xs font-semibold" style={{ color: extra }}>
-            {`+${formatMinutes(extraMinutes)} extra`}
-          </Typography>
-        )}
+        {(compact ? Math.round(extraMinutes) : extraMinutes) > 0 &&
+          (compact ? (
+            <View className="rounded-full px-1.5" style={{ backgroundColor: `${extra}18` }}>
+              <Typography
+                className="text-[11px] leading-4 font-bold"
+                numberOfLines={1}
+                style={{ color: extra }}
+                accessibilityLabel={`${formatMinutes(extraMinutes)} extra`}
+              >
+                {`+${formatMinutes(extraMinutes)}`}
+              </Typography>
+            </View>
+          ) : (
+            <Typography className="text-xs font-semibold" style={{ color: extra }}>
+              {`+${formatMinutes(extraMinutes)} extra`}
+            </Typography>
+          ))}
       </View>
     </View>
   );

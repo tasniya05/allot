@@ -2,9 +2,9 @@ import { Card, PressableFeedback, Typography } from 'heroui-native';
 import { Crown, Moon } from 'lucide-react-native';
 import { View, useWindowDimensions } from 'react-native';
 
+import { CareComparisonBar } from '@/components/CareComparisonBar';
 import { PetSpeechBubble } from '@/components/PetSpeechBubble';
 import { PetSprite } from '@/components/PetSprite';
-import { Circle, Path, Svg } from '@/components/ui/primitives/Svg';
 import type { Animal, Pet } from '@/lib/allotStore';
 import { formatMinutes, type Mood } from '@/lib/care';
 import { penPaint } from '@/lib/penTheme';
@@ -23,74 +23,54 @@ export const animalStyles = {
   owl: { tile: 'bg-pen-lilac', fill: 'bg-pen-panda-fill' },
 } satisfies Record<Animal, { tile: string; fill: string }>;
 
-function CareStamp({ size }: { size: number }) {
-  return (
-    <Svg width={size} height={size * (104 / 112)} viewBox="0 0 112 104">
-      <Path
-        d="M91 42c10 11 7 34-14 47-19 12-46 5-58-9-13-15-10-37 0-48 11-12 24-14 32-14"
-        stroke={penPaint.doodle}
-        strokeWidth={1.45}
-        strokeDasharray="2.4 5"
-        strokeLinecap="round"
-        fill="none"
-        opacity={0.6}
-      />
-      <Path
-        d="M56 75c-8-5-23-15-25-26-2-9 4-16 12-16 6 0 11 4 13 9 3-5 7-9 13-9 9 0 15 7 13 16-2 11-18 21-26 26Z"
-        fill={penPaint.doodle}
-        opacity={0.16}
-      />
-      <Path
-        d="M55 71c-8-5-23-15-25-26-2-9 4-16 12-16 6 0 11 4 13 9 3-5 7-9 13-9 9 0 15 7 13 16-2 11-18 21-26 26Z"
-        stroke={penPaint.doodle}
-        strokeWidth={2.2}
-        strokeLinejoin="round"
-        fill="none"
-      />
-      <Path
-        d="M38 41q0-5 6-6M88 16q0 8 8 9-8 0-8 8 0-8-8-8 8-1 8-9ZM22 71q0 6 6 6-6 1-6 7-1-6-7-7 6 0 7-6Z"
-        stroke={penPaint.doodle}
-        strokeWidth={1.65}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        fill="none"
-      />
-      <Circle cx={64} cy={14} r={2} fill={penPaint.doodle} opacity={0.65} />
-      <Circle cx={94} cy={72} r={2} fill={penPaint.doodle} opacity={0.65} />
-    </Svg>
-  );
-}
+export function WeeklyCare({
+  remaining,
+  weeklyHours,
+  pets,
+  care,
+}: {
+  remaining: number;
+  weeklyHours: number;
+  pets: readonly Pet[];
+  care: Readonly<Record<string, number>>;
+}) {
+  const { width } = useWindowDimensions();
+  const budget = weeklyHours * 60;
+  const segments = pets
+    .filter((pet) => care[pet.id] > 0)
+    .map((pet) => ({
+      id: pet.id,
+      name: pet.name,
+      minutes: care[pet.id],
+      color: penPaint[pet.animal],
+    }));
+  const otherCare = budget - remaining - segments.reduce((sum, entry) => sum + entry.minutes, 0);
+  const breakdown = segments.map(({ name, minutes }) => `${name}: ${formatMinutes(minutes)}`);
+  if (otherCare > 0) breakdown.push(`Past pets: ${formatMinutes(otherCare)}`);
 
-export function WeeklyCare({ remaining, weeklyHours }: { remaining: number; weeklyHours: number }) {
-  const { width, fontScale } = useWindowDimensions();
-  const compact = width < 365;
   return (
-    <Card
-      variant="transparent"
-      className="bg-pen-rose flex-row items-start gap-1 rounded-[26px] py-5 pr-2 pl-5"
-      style={{ minHeight: 161 }}
-    >
-      <View className="min-w-0 flex-1 items-start">
-        <Typography.Heading
-          className={`text-pen-rose-ink font-extrabold tracking-[-2.3px] ${compact ? 'text-[38px] leading-[49px]' : 'text-[43px] leading-[51px]'}`}
-          maxFontSizeMultiplier={1.3}
-        >
-          {formatMinutes(Math.abs(remaining))}
-        </Typography.Heading>
-        <Typography className="text-pen-rose-ink text-[14px] font-semibold">
-          {remaining < 0 ? 'over budget this week' : 'of care left this week'}
-        </Typography>
-        <View className="bg-pen-rose-wash mt-3.5 self-start rounded-full px-2.5 py-1">
-          <Typography className="text-pen-rose-ink text-[11px] font-semibold">
-            {formatMinutes(weeklyHours * 60)} weekly budget
-          </Typography>
-        </View>
+    <Card variant="transparent" className="bg-pen-rose gap-1.5 rounded-[22px] px-4 py-2.5">
+      <Typography.Heading
+        type="h2"
+        className={`text-pen-rose-ink leading-6 font-extrabold tracking-[-0.4px] ${width < 365 ? 'text-[18px]' : 'text-[20px]'}`}
+      >
+        {`${formatMinutes(Math.abs(remaining))} ${remaining < 0 ? 'over your week' : 'of care left this week'}`}
+      </Typography.Heading>
+      <View
+        accessible
+        accessibilityRole="image"
+        accessibilityLabel={breakdown.length ? breakdown.join(', ') : 'No care logged this week'}
+        className="bg-pen-rose-wash h-1.5 flex-row overflow-hidden rounded-full"
+      >
+        {segments.map(({ id, minutes, color }) => (
+          <View key={id} style={{ flex: minutes, backgroundColor: color }} />
+        ))}
+        {otherCare > 0 && <View style={{ flex: otherCare, backgroundColor: penPaint.sleeping }} />}
+        {remaining > 0 && <View style={{ flex: remaining }} />}
       </View>
-      {fontScale <= 1.2 && (
-        <View accessible={false}>
-          <CareStamp size={compact ? 82 : 112} />
-        </View>
-      )}
+      <Typography className="text-pen-rose-ink text-[11px] leading-4 font-semibold">
+        {formatMinutes(budget)} weekly budget
+      </Typography>
     </Card>
   );
 }
@@ -114,6 +94,7 @@ export function ActivePetCard({
   pet,
   care,
   share,
+  maxShare,
   mood,
   index,
   nextTask,
@@ -123,17 +104,14 @@ export function ActivePetCard({
 }: PenCardActions & {
   care: number;
   share: number;
+  maxShare: number;
   mood: Mood;
   index: number;
   nextTask?: string;
   pettingLine?: string;
   onPet: () => void;
 }) {
-  const { width } = useWindowDimensions();
   const lead = pet.isLead;
-  const compact = width < 365;
-  const picture = compact ? (lead ? 73 : 66) : lead ? 97 : 85;
-  const progress = share > 0 ? Math.min(care / share, 1) : 0;
   const palette = animalStyles[pet.animal];
   const badge = moodStyles[mood];
 
@@ -141,27 +119,26 @@ export function ActivePetCard({
     <View>
       <Card
         variant="transparent"
-        className={`flex-row items-center gap-3 rounded-[21px] border p-3 ${lead ? 'border-pen-honey-line bg-pen-honey' : 'border-pen-line bg-pen-paper'}`}
+        className={`flex-row items-center gap-2.5 rounded-[17px] border px-2.5 py-1 ${lead ? 'border-pen-honey-line bg-pen-honey' : 'border-pen-line bg-pen-paper'}`}
       >
         <View
-          className={`z-10 items-center justify-center rounded-[15px] ${lead ? 'bg-pen-honey-line' : palette.tile}`}
+          className={`z-10 size-[54px] items-center justify-center rounded-[13px] ${lead ? 'bg-pen-honey-line' : palette.tile}`}
           pointerEvents="box-none"
-          style={{ width: picture, height: lead ? picture : picture - 5 }}
         >
           <PetSprite
             animal={pet.animal}
             mood={mood}
-            size={picture + 7}
+            size={59}
             delay={index * 380}
             petting={{ id: pet.id, name: pet.name, onPet }}
           />
         </View>
-        <View className="min-w-0 flex-1 gap-0.5" pointerEvents="none">
-          <View className="flex-row flex-wrap items-center justify-between gap-x-2 gap-y-0.5">
-            <View className="max-w-full flex-row items-center gap-1.5">
+        <View className="min-w-0 flex-1" pointerEvents="none">
+          <View className="flex-row items-center justify-between gap-1.5">
+            <View className="min-w-0 shrink flex-row items-center gap-1.5">
               <Typography.Heading
                 type="h3"
-                className="shrink text-[19px] leading-6 font-bold tracking-[-0.45px]"
+                className="shrink text-[17px] leading-5 font-bold"
                 numberOfLines={1}
               >
                 {pet.name}
@@ -172,7 +149,7 @@ export function ActivePetCard({
                 </View>
               )}
             </View>
-            <View className={`rounded-full px-2 py-0.5 ${badge.shell}`}>
+            <View className={`rounded-full px-1.5 ${badge.shell}`}>
               <Typography
                 className={`text-[11px] leading-4 font-bold ${badge.text}`}
                 numberOfLines={1}
@@ -181,32 +158,17 @@ export function ActivePetCard({
               </Typography>
             </View>
           </View>
-          <Typography className="text-muted text-[13px] leading-[18px]" numberOfLines={2}>
-            {pet.lifeArea}
+          <Typography className="text-muted text-[12px] leading-4" numberOfLines={1}>
+            {nextTask ? `${pet.lifeArea} · Next: ${nextTask}` : pet.lifeArea}
           </Typography>
-          {nextTask && (
-            <Typography className="text-muted text-xs leading-4" numberOfLines={2}>
-              {`Next: ${nextTask}`}
-            </Typography>
-          )}
-          <View
-            className="mt-2 gap-1.5"
-            accessible
-            accessibilityLabel={`${formatMinutes(care)} of ${formatMinutes(share)} care`}
-            accessibilityRole="progressbar"
-            accessibilityValue={{ min: 0, max: 100, now: Math.round(progress * 100) }}
-          >
-            <View
-              className={`h-[6px] overflow-hidden rounded-full ${lead ? 'bg-pen-honey-track' : 'bg-pen-track'}`}
-            >
-              <View
-                className={`h-full rounded-full ${palette.fill}`}
-                style={{ width: `${progress * 100}%` }}
-              />
-            </View>
-            <Typography className="text-muted text-[11px] leading-4 font-semibold tabular-nums">
-              {formatMinutes(care)} / {formatMinutes(share)}
-            </Typography>
+          <View className="mt-1">
+            <CareComparisonBar
+              animal={pet.animal}
+              planned={share}
+              given={care}
+              maxPlanned={maxShare}
+              compact
+            />
           </View>
         </View>
         <OpenPetCard pet={pet} onOpen={onOpen} />
@@ -224,12 +186,12 @@ export function SleepingPet({ pet, onOpen }: PenCardActions) {
   return (
     <Card
       variant="transparent"
-      className="bg-pen-sleep flex-row items-center gap-2.5 rounded-[18px] px-3 py-1.5"
+      className="bg-pen-sleep flex-row items-center gap-2.5 rounded-[17px] px-2.5 py-1"
     >
       <View className="z-10 opacity-75" pointerEvents="box-none">
         <PetSprite
           animal={pet.animal}
-          size={62}
+          size={46}
           sleeping
           petting={{ id: pet.id, name: pet.name }}
         />
