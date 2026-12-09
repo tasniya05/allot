@@ -189,7 +189,15 @@ export function ActivePetCard({
   );
 }
 
-export function SleepingPet({ pet, onOpen }: PenCardActions) {
+export function SleepingPet({
+  pet,
+  onOpen,
+  onPet,
+  pettingLine,
+}: PenCardActions & {
+  onPet?: () => void;
+  pettingLine?: string;
+}) {
   const penPaint = usePenPaint();
   const { copy, hasSpeech } = useThemePack();
   return (
@@ -203,7 +211,7 @@ export function SleepingPet({ pet, onOpen }: PenCardActions) {
           identity={pet}
           size={46}
           sleeping
-          petting={{ id: pet.id, name: pet.name }}
+          petting={{ id: pet.id, name: pet.name, onPet }}
         />
       </View>
       <View className="min-w-0 flex-1" pointerEvents="none">
@@ -215,10 +223,15 @@ export function SleepingPet({ pet, onOpen }: PenCardActions) {
       <View className="flex-row items-center gap-1.5 px-1" accessible={false}>
         <CompanionRestIcon size={13} strokeWidth={1.8} color={penPaint.sleeping} />
         <Typography className="text-pen-sleep-ink text-[12px] font-semibold">
-          {hasSpeech ? 'Zzz' : copy.hibernated}
+          {copy.restLabel ?? (hasSpeech ? 'Zzz' : copy.hibernated)}
         </Typography>
       </View>
       <OpenPetCard pet={pet} onOpen={onOpen} />
+      {pettingLine && (
+        <View className="absolute bottom-full left-3 z-20 w-[156px]" pointerEvents="none">
+          <PetSpeechBubble above>{pettingLine}</PetSpeechBubble>
+        </View>
+      )}
     </Card>
   );
 }

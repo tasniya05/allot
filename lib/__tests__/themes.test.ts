@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest';
-import { themePacks } from '../themes';
+import { pickSpeech, plantMoodSpeech, plantSpeech } from '../petSpeech';
+import { formatWeightUnit, themePacks } from '../themes';
 import { suggestIcon } from '../themes/minimal';
 import { companionKinds } from '../themes/types';
 
@@ -29,6 +30,39 @@ for (const [id, pack] of Object.entries(themePacks)) {
     for (const label of pack.copy.portions) expect(label.trim()).not.toBe('');
   });
 }
+
+test('Plants keeps the five companion IDs and uses allotment wording', () => {
+  const { copy, kinds, hasSpeech } = themePacks.plants;
+  expect(companionKinds.map((kind) => kinds[kind].label)).toEqual([
+    'Sunflower',
+    'Fern',
+    'Bamboo',
+    'Succulent',
+    'Bonsai',
+  ]);
+  expect(hasSpeech).toBe(true);
+  expect(copy).toMatchObject({
+    homeTitle: 'The allotment',
+    logCare: 'Tend',
+    lead: 'Sunbeam',
+    hibernated: 'Dormant',
+    restLabel: 'Resting',
+    portions: ['Quick check', 'Prune & tidy', 'Big session'],
+    moods: { happy: 'Thriving', okay: 'Okay', hungry: 'Neglected' },
+  });
+  expect(formatWeightUnit(copy.weightUnit, 2)).toBe('leaves');
+});
+
+test('Plants use species lines when active and shared lines when neglected or dormant', () => {
+  for (const kind of companionKinds) {
+    expect(plantMoodSpeech(kind, 'happy', false)).toBe(plantSpeech[kind]);
+    expect(plantMoodSpeech(kind, 'okay', false)).toBe(plantSpeech[kind]);
+    const needsCare = plantMoodSpeech(kind, 'hungry', false);
+    expect(pickSpeech(needsCare, 0)).toBe('Could use some tending 🌱');
+    expect(pickSpeech(needsCare, 0.99)).toBe('Miss you, sprout!');
+    expect(pickSpeech(plantMoodSpeech(kind, 'hungry', true))).toBe('Resting my roots… 💤');
+  }
+});
 
 test.each([
   ['Uni exams', 'Learning', 'book'],

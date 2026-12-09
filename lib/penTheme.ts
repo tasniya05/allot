@@ -21,6 +21,32 @@ export const penPaint = {
   owlDeep: '#765d7d',
 } as const;
 
+// Fixed SVG pigments are outlined for legibility against light and dark companion tiles.
+export const plantPaint = {
+  outline: penPaint.outline,
+  spring: '#78aa55',
+  lime: '#bdd475',
+  leaf: '#72965e',
+  soft: '#a7b778',
+  dry: '#89906a',
+  moss: '#a4a477',
+  vein: '#e0dfa1',
+  trunk: '#a47759',
+  petal: '#ffc658',
+  closedPetal: '#caa475',
+  seed: '#9a6044',
+  seedLight: '#f5ce95',
+  terracotta: '#e18d68',
+  ochre: '#e6ac6d',
+  celadon: '#9ebba4',
+  rose: '#df9ba2',
+  lavender: '#bca5cf',
+  restPot: '#b5a4af',
+  potGlaze: penPaint.cream,
+  cheek: '#f8c2a9',
+  moon: '#e7d6a7',
+} as const;
+
 export const careExtraPaint = {
   lion: penPaint.crown,
   fox: '#91402d',

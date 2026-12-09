@@ -80,7 +80,7 @@ function PetArrival({
 
 export default function PenScreen() {
   const penPaint = usePenPaint();
-  const { copy, hasSpeech } = useThemePack();
+  const { id: companionTheme, copy, hasSpeech } = useThemePack();
   const { state, retry, save, data, demo, setDemo, saveDisplayedPen, newPetId, setNewPetId } =
     usePenSession();
   const [helloId, setHelloId] = useState<string | null>(null);
@@ -346,6 +346,12 @@ export default function PenScreen() {
                     <SleepingPet
                       key={pet.id}
                       pet={pet}
+                      onPet={companionTheme === 'plants' ? () => showPettingSpeech(pet) : undefined}
+                      pettingLine={
+                        companionTheme === 'plants' && bubble?.petId === pet.id
+                          ? bubble.line
+                          : undefined
+                      }
                       onOpen={() => router.push({ pathname: '/pet/[id]', params: { id: pet.id } })}
                     />
                   ))}

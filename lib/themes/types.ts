@@ -20,6 +20,7 @@ export interface ThemePack {
     moods: { happy: string; okay: string; hungry: string };
     hibernate: string;
     hibernated: string;
+    restLabel?: string;
     wake: string;
     lead: string;
     weightUnit: string;

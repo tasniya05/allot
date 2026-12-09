@@ -47,3 +47,25 @@ export const taskDoneSpeech: Record<Animal, string> = {
 
 export const sleepingSpeech = 'Just resting my eyes.';
 export const wakingSpeech = 'Kept your spot warm.';
+
+export const plantSpeech: Record<Animal, readonly [string, string, string]> = {
+  lion: ['Looking on the bright side!', 'Always facing forward.', 'Sunny days ahead.'],
+  fox: ['Fern-tastic to see you!', "I'm rooting for you.", 'Unfurling nicely.'],
+  panda: ["Bam-boo! You're back!", 'Growing strong.', 'Bending, not breaking.'],
+  sloth: ['Aloe there!', 'Succ-ess takes time.', 'Low maintenance, high vibes.'],
+  owl: ['Small steps, big growth.', 'Leaf it to me.', 'Patience pays off.'],
+};
+export const plantNeedsCareSpeech = ['Could use some tending 🌱', 'Miss you, sprout!'] as const;
+export const plantDormantSpeech = ['Resting my roots… 💤'] as const;
+
+export function pickSpeech(lines: readonly [string, ...string[]], roll = Math.random()) {
+  return lines[Math.floor(roll * lines.length)];
+}
+
+export function plantMoodSpeech(animal: Animal, mood: Mood, dormant: boolean) {
+  return dormant
+    ? plantDormantSpeech
+    : mood === 'hungry'
+      ? plantNeedsCareSpeech
+      : plantSpeech[animal];
+}

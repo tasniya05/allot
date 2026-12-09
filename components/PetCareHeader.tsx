@@ -1,4 +1,5 @@
 import { Button, Typography } from 'heroui-native';
+import { useState } from 'react';
 import { View } from 'react-native';
 
 import { animalStyles, moodStyles } from '@/components/PenCards';
@@ -10,7 +11,15 @@ import { usePenPaint } from '@/lib/penTheme';
 import { useThemePack } from '@/lib/themes/useThemePack';
 import { CompanionLeadIcon, CompanionRestIcon, CompanionWeightIcon } from './CompanionMarks';
 import { formatWeightUnit } from '@/lib/themes';
-import { petSpeech, sleepingSpeech, taskDoneSpeech, wakingSpeech } from '@/lib/petSpeech';
+import {
+  petSpeech,
+  pickSpeech,
+  plantMoodSpeech,
+  plantSpeech,
+  sleepingSpeech,
+  taskDoneSpeech,
+  wakingSpeech,
+} from '@/lib/petSpeech';
 import { usePettingSpeech } from '@/lib/usePettingSpeech';
 
 const portions = [
@@ -39,21 +48,23 @@ export function PetCareHeader({
   onCustom: () => void;
 }) {
   const penPaint = usePenPaint();
-  const { copy, hasSpeech } = useThemePack();
+  const { id, copy, hasSpeech } = useThemePack();
+  const isPlant = id === 'plants';
   const sleeping = pet.status === 'hibernating';
   const palette = animalStyles[pet.animal];
   const badge = moodStyles[mood];
   const progress = share > 0 ? Math.min(care / share, 1) : 0;
   const { bubble, showPettingSpeech } = usePettingSpeech();
-  const speech = sleeping
+  const [speechRoll] = useState(() => Math.random());
+  const tapLine = bubble?.petId === pet.id ? bubble.line : undefined;
+  const animalLine = sleeping
     ? sleepingSpeech
     : reaction?.kind === 'task'
       ? taskDoneSpeech[pet.animal]
-      : bubble?.petId === pet.id
-        ? bubble.line
-        : reaction?.kind === 'wake'
-          ? wakingSpeech
-          : petSpeech[pet.animal][mood];
+      : (tapLine ?? (reaction?.kind === 'wake' ? wakingSpeech : petSpeech[pet.animal][mood]));
+  const plantLines =
+    !sleeping && reaction ? plantSpeech[pet.animal] : plantMoodSpeech(pet.animal, mood, sleeping);
+  const speech = isPlant ? (tapLine ?? pickSpeech(plantLines, speechRoll)) : animalLine;
   return (
     <View className="gap-6 pt-2 pb-2">
       <View
@@ -180,7 +191,7 @@ export function PetCareHeader({
                     className="text-foreground text-sm font-extrabold"
                     maxFontSizeMultiplier={1.4}
                   >
-                    +{minutes} min
+                    {isPlant ? (minutes === 60 ? '1h' : `${minutes}m`) : `+${minutes} min`}
                   </Button.Label>
                   <Button.Label
                     className="text-muted text-xs font-semibold"

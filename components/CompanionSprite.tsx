@@ -1,5 +1,5 @@
 import { PressableFeedback } from 'heroui-native';
-import { Flower, Flower2, Leaf, Pause, Sprout, TreeDeciduous } from 'lucide-react-native';
+import { Pause } from 'lucide-react-native';
 import { useEffect, type ComponentProps } from 'react';
 import { View } from 'react-native';
 import Animated, {
@@ -10,12 +10,12 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import { iconArt } from './CompanionIcons';
+import { PlantSprite } from './PlantSprite';
 import type { PetsSprite } from './PetSprite';
 import { usePenPaint } from '@/lib/penTheme';
 import { suggestIcon, type CompanionIcon } from '@/lib/themes/minimal';
 import type { CompanionTheme } from '@/lib/themes/types';
 
-const plantArt = { lion: Flower2, fox: Flower, panda: Leaf, sloth: TreeDeciduous, owl: Sprout };
 export type CompanionSpriteProps = ComponentProps<typeof PetsSprite> & {
   identity?: { name: string; lifeArea?: string; icon?: CompanionIcon };
 };
@@ -74,41 +74,14 @@ function MinimalArt({ animal, mood = 'happy', sleeping, size, identity }: Compan
   );
 }
 
-function PlantArt({ animal, mood = 'happy', sleeping, size }: CompanionSpriteProps) {
-  const paint = usePenPaint();
-  const Plant = plantArt[animal];
-  const color = sleeping ? paint.sleeping : paint[animal];
-  return (
-    <View
-      className="items-center justify-center"
-      style={{ opacity: mood === 'hungry' && !sleeping ? 0.7 : 1 }}
-    >
-      <Plant
-        size={size * 0.52}
-        strokeWidth={1.8}
-        color={color}
-        style={{ transform: [{ rotate: mood === 'okay' && !sleeping ? '-12deg' : '0deg' }] }}
-      />
-      <View
-        style={{
-          width: size * 0.32,
-          height: size * 0.19,
-          borderRadius: size * 0.055,
-          backgroundColor: color,
-        }}
-      />
-    </View>
-  );
-}
-
 export function QuietCompanionSprite({
   theme,
   ...props
 }: CompanionSpriteProps & { theme: Exclude<CompanionTheme, 'pets'> }) {
-  return <QuietSprite {...props} Art={theme === 'plants' ? PlantArt : MinimalArt} />;
+  return theme === 'plants' ? <PlantSprite {...props} /> : <QuietSprite {...props} />;
 }
 
-function QuietSprite({ Art, ...props }: CompanionSpriteProps & { Art: typeof MinimalArt }) {
+function QuietSprite(props: CompanionSpriteProps) {
   const scale = useSharedValue(1);
   const reduced = useReducedMotion();
   const { reaction, petting, size } = props;
@@ -126,7 +99,7 @@ function QuietSprite({ Art, ...props }: CompanionSpriteProps & { Art: typeof Min
         motion,
       ]}
     >
-      <Art {...props} />
+      <MinimalArt {...props} />
     </Animated.View>
   );
   if (!petting || reduced) return art;
