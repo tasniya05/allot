@@ -68,6 +68,14 @@ describe('shouldShowCheckIn', () => {
 });
 
 describe('Sunday check-in and Monday rollover', () => {
+  test('a midweek check-in schedules next week and clears the upcoming reminder', () => {
+    const data = makePen();
+    const draft = makeDraft(data.pets);
+    const checkedIn = finishCheckIn(data, draft, weekStartDate, midweek);
+    expect(checkedIn.pets).toEqual(data.pets);
+    expect(checkedIn.nextWeekPlan).toEqual({ weekStartDate: nextWeekStartDate, pets: draft });
+    expect(shouldShowCheckIn(checkedIn, sunday)).toBe(false);
+  });
   test('finishes the review and schedules the draft without changing this week’s pets or shares', () => {
     const data = makePen();
     const draft = makeDraft(data.pets);

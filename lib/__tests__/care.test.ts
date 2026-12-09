@@ -2,11 +2,13 @@ import { describe, expect, test } from 'vitest';
 
 import type { WeekRecord } from '../allotStore';
 import {
+  chooseLead,
   findPetAboveLead,
   getMood,
   getShares,
   getWeekSummary,
   promotePet,
+  setNoLead,
   withNewPet,
 } from '../care';
 import { makeLog, makePet, weekStart, weekStartDate } from './fixtures';
@@ -117,6 +119,41 @@ describe('promotePet', () => {
   );
 });
 
+describe('chooseLead and setNoLead', () => {
+  const pip = makePet('fox', { name: 'Pip', weight: 5, isLead: true });
+  const leo = makePet('lion', { name: 'Leo', weight: 3 });
+  const owl = makePet('owl', { status: 'hibernating', weight: 5 });
+  const panda = makePet('panda', { weight: 1 });
+  const pets = [pip, leo, owl, panda];
+
+  test('keeps the new lead’s paws and caps only heavier awake pets', () => {
+    const next = chooseLead(pets, leo.id);
+    expect(next).toEqual([
+      { ...pip, weight: 3, isLead: false },
+      { ...leo, isLead: true },
+      owl,
+      panda,
+    ]);
+    expect(findPetAboveLead(next)).toBeUndefined();
+    expect(pets[0].weight).toBe(5);
+  });
+
+  test.each(['owl', 'missing'])('does not choose %s as lead', (id) => {
+    expect(chooseLead(pets, id)).toEqual(pets);
+  });
+
+  test('clears the lead and divides care equally among awake pets without changing sleeping paws', () => {
+    const next = setNoLead(pets);
+    expect(next.map(({ weight, isLead }) => [weight, isLead])).toEqual([
+      [2, false],
+      [2, false],
+      [5, false],
+      [2, false],
+    ]);
+    expect(getShares(next, 15)).toEqual({ fox: 300, lion: 300, owl: 0, panda: 300 });
+  });
+});
+
 describe('findPetAboveLead', () => {
   const lead = makePet('lion', { isLead: true, weight: 3 });
   const above = makePet('fox', { weight: 4 });
@@ -145,6 +182,23 @@ describe('getWeekSummary', () => {
     plannedMinutes: { lion: 300, fox: 300, owl: 300 },
     checkInDone: false,
   };
+
+  test('uses the same scale for every pet when actual care exceeds the largest plan', () => {
+    const unequalPlan = { ...record, plannedMinutes: { lion: 450, fox: 225, owl: 225 } };
+    const { entries } = getWeekSummary(unequalPlan, pets, [
+      makeLog('fox', 600),
+      makeLog('owl', 150),
+    ]);
+    expect(entries.map(({ plannedPercent }) => plannedPercent)).toEqual([75, 37.5, 37.5]);
+    expect(entries.map(({ givenPercent }) => givenPercent)).toEqual([0, 100, 25]);
+  });
+
+  test('uses the largest plan as the scale when no care was given', () => {
+    const unequalPlan = { ...record, plannedMinutes: { lion: 450, fox: 225, owl: 225 } };
+    expect(
+      getWeekSummary(unequalPlan, pets, []).entries.map(({ plannedPercent }) => plannedPercent),
+    ).toEqual([100, 50, 50]);
+  });
 
   test('calls 314 of 900 minutes a light week and excludes logs from other weeks', () => {
     const logs = [makeLog('lion', 314), makeLog('fox', 400, new Date(2025, 1, 10))];

@@ -12,24 +12,24 @@ export function getWeekSummary(record: WeekRecord, pets: readonly Pet[], logs: r
     .map((pet) => {
       const planned = record.plannedMinutes[pet.id];
       const given = actualByPet.get(pet.id) ?? 0;
-      const scale = Math.max(planned, given, 1);
-      return {
-        pet,
-        planned,
-        given,
-        plannedPercent: (planned / scale) * 100,
-        givenPercent: (given / scale) * 100,
-      };
+      return { pet, planned, given };
     });
+  const scale = Math.max(1, ...Object.values(record.plannedMinutes), ...actualByPet.values());
+  const chartEntries = entries.map((entry) => ({
+    ...entry,
+    plannedPercent: (entry.planned / scale) * 100,
+    givenPercent: (entry.given / scale) * 100,
+  }));
   const total = record.weeklyHours * 60;
   const active = entries.filter((entry) => entry.planned > 0);
   const totals = `You gave ${formatMinutes(actual)} of your ${formatMinutes(total)}.`;
-  if (actual < total * 0.35) return { entries, message: `A light week. That happens. ${totals}` };
+  if (actual < total * 0.35)
+    return { entries: chartEntries, message: `A light week. That happens. ${totals}` };
   if (
     active.length &&
     active.every(({ planned, given }) => Math.abs(given - planned) <= planned * 0.15)
   ) {
-    return { entries, message: 'Spot on: every pet got close to its share.' };
+    return { entries: chartEntries, message: 'Spot on: every pet got close to its share.' };
   }
   const most = entries.find(
     (entry) =>
@@ -37,7 +37,7 @@ export function getWeekSummary(record: WeekRecord, pets: readonly Pet[], logs: r
   );
   const lead = pets.find((pet) => pet.id === record.leadPetId);
   return {
-    entries,
+    entries: chartEntries,
     message:
       most && lead && most.pet.id !== lead.id
         ? `${totals} ${most.pet.name} got the most care, even though ${lead.name} was the lead.`
@@ -70,6 +70,24 @@ export function legacyPawWeight(isLead: boolean): PawWeight {
 export function findPetAboveLead(pets: readonly Pet[]): Pet | undefined {
   const lead = pets.find((pet) => pet.status === 'active' && pet.isLead);
   return lead && pets.find((pet) => pet.status === 'active' && pet.weight > lead.weight);
+}
+
+export function chooseLead(pets: readonly Pet[], petId: string): Pet[] {
+  const lead = pets.find((pet) => pet.id === petId && pet.status === 'active');
+  if (!lead) return [...pets];
+  return pets.map((pet) => ({
+    ...pet,
+    isLead: pet.id === petId,
+    weight: pet.status === 'active' && pet.weight > lead.weight ? lead.weight : pet.weight,
+  }));
+}
+
+export function setNoLead(pets: readonly Pet[]): Pet[] {
+  return pets.map((pet) => ({
+    ...pet,
+    isLead: false,
+    weight: pet.status === 'active' ? DEFAULT_PAW_WEIGHT : pet.weight,
+  }));
 }
 
 export function withNewPet(pets: readonly Pet[], newPet: Pet): Pet[] {

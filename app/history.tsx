@@ -41,7 +41,7 @@ const weekDateWithYear = new Intl.DateTimeFormat('en-GB', {
   year: 'numeric',
 });
 
-export default function HistoryScreen() {
+export default function HistoryScreen({ showHeader = true }: { showHeader?: boolean }) {
   const { state, data, retry } = usePenSession();
   const [background, foreground] = useThemeColor(['background', 'foreground']);
   const weeks = useMemo(() => (data ? getWeekHistory(data) : []), [data]);
@@ -52,21 +52,23 @@ export default function HistoryScreen() {
 
   return (
     <Screen>
-      <Stack.Screen
-        options={{
-          title: 'History',
-          headerStyle: { backgroundColor: background },
-          headerTintColor: foreground,
-          headerShadowVisible: false,
-          contentStyle: { backgroundColor: background },
-          headerRight: ({ canGoBack }) =>
-            canGoBack ? null : (
-              <Button size="sm" variant="ghost" onPress={() => router.dismissTo('/')}>
-                <Button.Label>Pen</Button.Label>
-              </Button>
-            ),
-        }}
-      />
+      {showHeader && (
+        <Stack.Screen
+          options={{
+            title: 'History',
+            headerStyle: { backgroundColor: background },
+            headerTintColor: foreground,
+            headerShadowVisible: false,
+            contentStyle: { backgroundColor: background },
+            headerRight: ({ canGoBack }) =>
+              canGoBack ? null : (
+                <Button size="sm" variant="ghost" onPress={() => router.dismissTo('/')}>
+                  <Button.Label>Pen</Button.Label>
+                </Button>
+              ),
+          }}
+        />
+      )}
       {state.status === 'loading' ? (
         <View
           className="mx-auto w-full max-w-[460px] gap-4 px-5 pt-4"

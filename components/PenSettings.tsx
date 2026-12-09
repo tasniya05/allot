@@ -1,7 +1,7 @@
 import * as Haptics from 'expo-haptics';
 import { Button, Dialog, Menu, Spinner, Typography } from 'heroui-native';
 import { router } from 'expo-router';
-import { BookOpen, Clock3, FlaskConical, Moon, PawPrint, Settings } from 'lucide-react-native';
+import { Clock3, FlaskConical, PawPrint, Settings } from 'lucide-react-native';
 import { useState } from 'react';
 import { View } from 'react-native';
 
@@ -74,17 +74,6 @@ export function PenSettings({
             <Menu.Item onPress={() => router.push('/adjust-shares')}>
               <PawPrint size={17} strokeWidth={1.8} color={penPaint.outline} />
               <Menu.ItemTitle>Adjust shares</Menu.ItemTitle>
-            </Menu.Item>
-            <Menu.Item
-              testID="weekly-check-in-menu"
-              onPress={() => router.push('/weekly-check-in')}
-            >
-              <Moon size={17} strokeWidth={1.8} color={penPaint.sleeping} />
-              <Menu.ItemTitle>Weekly check-in</Menu.ItemTitle>
-            </Menu.Item>
-            <Menu.Item onPress={() => router.push('/history')}>
-              <BookOpen size={17} strokeWidth={1.8} color={penPaint.outline} />
-              <Menu.ItemTitle>History</Menu.ItemTitle>
             </Menu.Item>
             <Menu.Item onPress={onToggleDemo}>
               <FlaskConical size={17} strokeWidth={1.8} color={penPaint.outline} />

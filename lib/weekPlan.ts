@@ -70,8 +70,8 @@ function applyScheduledPets(pets: Pet[], draft: Pet[]): Pet[] {
   }));
 }
 
-export function checkInDraft(data: AllotData, date: Date) {
-  if (!data.nextWeekPlan || getDayOfWeek(date) === 1) return data.pets;
+export function checkInDraft(data: AllotData, date: Date, week = getCheckInWeek(date)) {
+  if (!data.nextWeekPlan || week < data.settings.weekStartDate) return data.pets;
   return applyScheduledPets(data.pets, data.nextWeekPlan.pets);
 }
 

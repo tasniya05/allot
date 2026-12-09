@@ -206,7 +206,7 @@ export default function PenScreen() {
                   testID="weekly-check-in-banner"
                   accessibilityRole="button"
                   className="bg-pen-sleep mb-3 min-h-12 flex-row items-center justify-between rounded-[18px] px-4 py-2.5"
-                  onPress={() => router.push('/weekly-check-in')}
+                  onPress={() => router.navigate('/weekly-check-in')}
                 >
                   <Typography className="text-pen-sleep-ink flex-1 text-base font-bold">
                     It&apos;s check-in time 🌙
