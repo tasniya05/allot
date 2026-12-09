@@ -9,6 +9,7 @@ import {
   PAW_WEIGHTS,
   type PawWeight,
 } from './care';
+import { recordHistoryNames } from './history';
 import type { Task } from './tasks';
 import { getWeekRecord, MAX_ACTIVE_PETS, snapshotPlan, syncCurrentWeek } from './weekPlan';
 
@@ -39,7 +40,10 @@ export interface CareLog {
   timestamp: string;
   taskId?: string;
   taskTitle?: string;
+  petName?: string;
 }
+
+export type PetIdentity = Pick<Pet, 'name' | 'animal' | 'lifeArea'>;
 
 export interface WeekRecord {
   weekStartDate: string;
@@ -47,6 +51,7 @@ export interface WeekRecord {
   leadPetId: string | null;
   plannedMinutes: Record<string, number>;
   checkInDone: boolean;
+  petDetails?: Record<string, PetIdentity>;
 }
 
 export interface AllotData {
@@ -173,8 +178,9 @@ export async function saveAllot(input: AllotData, now: Date): Promise<AllotData>
   if (findPetAboveLead(data.pets)) {
     throw new Error('The lead needs at least as many paws as every active pet.');
   }
-  await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(data));
-  return data;
+  const withHistory = recordHistoryNames(data, input.weekRecords);
+  await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(withHistory));
+  return withHistory;
 }
 
 export async function loadAllot(now: Date): Promise<AllotData | null> {

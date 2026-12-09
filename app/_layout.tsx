@@ -116,6 +116,7 @@ export default function RootLayout() {
                 <Stack.Screen name="add-pet" options={{ title: 'Add a pet' }} />
                 <Stack.Screen name="adjust-shares" options={{ title: 'Adjust shares' }} />
                 <Stack.Screen name="weekly-check-in" options={{ title: 'Weekly check-in' }} />
+                <Stack.Screen name="history" options={{ title: 'History' }} />
                 <Stack.Screen name="pet/[id]" options={{ title: 'Pet' }} />
               </Stack>
             </PenSessionProvider>

@@ -3,6 +3,7 @@ import { Redirect, Stack, router, useNavigation } from 'expo-router';
 import {
   Button,
   Label,
+  LinkButton,
   Radio,
   RadioGroup,
   Skeleton,
@@ -353,6 +354,15 @@ function WeekReview({ data, week }: { data: AllotData; week: string }) {
             Pets in your weekly plan will appear here.
           </Typography>
         </View>
+      }
+      ListFooterComponent={
+        <LinkButton
+          size="sm"
+          className="mt-2 min-h-11 self-center"
+          onPress={() => router.push('/history')}
+        >
+          <LinkButton.Label>See all weeks</LinkButton.Label>
+        </LinkButton>
       }
       ItemSeparatorComponent={() => <View className="h-2" />}
       renderItem={({ item: { pet, planned, given, plannedPercent, givenPercent } }) => (
