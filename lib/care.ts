@@ -14,22 +14,15 @@ export function getWeekSummary(record: WeekRecord, pets: readonly Pet[], logs: r
       const given = actualByPet.get(pet.id) ?? 0;
       return { pet, planned, given };
     });
-  const scale = Math.max(1, ...Object.values(record.plannedMinutes), ...actualByPet.values());
-  const chartEntries = entries.map((entry) => ({
-    ...entry,
-    plannedPercent: (entry.planned / scale) * 100,
-    givenPercent: (entry.given / scale) * 100,
-  }));
   const total = record.weeklyHours * 60;
   const active = entries.filter((entry) => entry.planned > 0);
   const totals = `You gave ${formatMinutes(actual)} of your ${formatMinutes(total)}.`;
-  if (actual < total * 0.35)
-    return { entries: chartEntries, message: `A light week. That happens. ${totals}` };
+  if (actual < total * 0.35) return { entries, message: `A light week. That happens. ${totals}` };
   if (
     active.length &&
     active.every(({ planned, given }) => Math.abs(given - planned) <= planned * 0.15)
   ) {
-    return { entries: chartEntries, message: 'Spot on: every pet got close to its share.' };
+    return { entries, message: 'Spot on: every pet got close to its share.' };
   }
   const most = entries.find(
     (entry) =>
@@ -37,7 +30,7 @@ export function getWeekSummary(record: WeekRecord, pets: readonly Pet[], logs: r
   );
   const lead = pets.find((pet) => pet.id === record.leadPetId);
   return {
-    entries: chartEntries,
+    entries,
     message:
       most && lead && most.pet.id !== lead.id
         ? `${totals} ${most.pet.name} got the most care, even though ${lead.name} was the lead.`

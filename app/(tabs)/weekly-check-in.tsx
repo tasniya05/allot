@@ -5,12 +5,13 @@ import { Moon, PawPrint } from 'lucide-react-native';
 import { useRef, useState } from 'react';
 import { FlatList, ScrollView, View } from 'react-native';
 
+import { CareComparisonBar } from '@/components/CareComparisonBar';
 import { CheckInCelebration } from '@/components/CheckInCelebration';
 import { PetSprite } from '@/components/PetSprite';
 import { getLeadChangeNotes, ShareEditorFields } from '@/components/ShareEditor';
 import { Screen } from '@/components/ui/Screen';
 import { MAX_ACTIVE_PETS, PET_LIMIT_MESSAGE, type AllotData, type Pet } from '@/lib/allotStore';
-import { chooseLead, formatMinutes, getWeekSummary, setNoLead } from '@/lib/care';
+import { chooseLead, getWeekSummary, setNoLead } from '@/lib/care';
 import { usePenSession } from '@/lib/penSession';
 import { penPaint } from '@/lib/penTheme';
 import { formatWeekRange } from '@/lib/usePen';
@@ -206,11 +207,6 @@ function CheckInFlow({
         >
           {HEADINGS[step]}
         </Typography.Heading>
-        {step === 0 && (
-          <Typography className="text-muted text-xs font-semibold">
-            Bar = care given · | = your plan
-          </Typography>
-        )}
       </View>
       {step === 0 && <WeekReview data={data} week={week} />}
       {step === 1 && (
@@ -305,6 +301,7 @@ function CheckInFlow({
 function WeekReview({ data, week }: { data: AllotData; week: string }) {
   const record = getWeekRecord(data.weekRecords, week);
   const summary = record ? getWeekSummary(record, data.pets, data.careLogs) : null;
+  const maxPlanned = Math.max(0, ...Object.values(record?.plannedMinutes ?? {}));
   return (
     <FlatList
       className="flex-1"
@@ -342,24 +339,19 @@ function WeekReview({ data, week }: { data: AllotData; week: string }) {
         </LinkButton>
       }
       ItemSeparatorComponent={() => <View className="h-2" />}
-      renderItem={({ item: { pet, planned, given, plannedPercent, givenPercent } }) => (
+      renderItem={({ item: { pet, planned, given } }) => (
         <View className="bg-pen-paper border-pen-line flex-row items-center gap-3 rounded-[18px] border px-3 py-3">
           <View aria-hidden>
             <PetSprite animal={pet.animal} size={52} sleeping={!planned} />
           </View>
-          <View className="flex-1 gap-1.5">
+          <View className="min-w-0 flex-1 gap-1.5">
             <Typography className="text-base font-bold">{pet.name}</Typography>
-            <Typography className="text-muted text-xs font-semibold">{`Planned ${formatMinutes(planned)} · Gave ${formatMinutes(given)}`}</Typography>
-            <View aria-hidden className="bg-pen-track mx-0.5 my-1 h-2 rounded-full">
-              <View
-                className="h-full rounded-full"
-                style={{ width: `${givenPercent}%`, backgroundColor: penPaint[pet.animal] }}
-              />
-              <View
-                className="bg-foreground absolute -top-1 -bottom-1 w-0.5 rounded-full"
-                style={{ left: `${plannedPercent}%`, marginLeft: -1 }}
-              />
-            </View>
+            <CareComparisonBar
+              animal={pet.animal}
+              planned={planned}
+              given={given}
+              maxPlanned={maxPlanned}
+            />
           </View>
         </View>
       )}

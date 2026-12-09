@@ -20,6 +20,7 @@ import {
 import { useMemo, useState } from 'react';
 import { FlatList, View } from 'react-native';
 
+import { CareComparisonBar } from '@/components/CareComparisonBar';
 import { PetSprite } from '@/components/PetSprite';
 import { Screen } from '@/components/ui/Screen';
 import { formatMinutes } from '@/lib/care';
@@ -143,6 +144,7 @@ function FirstWeek() {
 
 function LastWeeks({ weeks }: { weeks: HistoryWeek[] }) {
   const trends = [...getPetTrends(weeks).values()];
+  const maxPlanned = Math.max(0, ...trends.map((pet) => pet.plannedMinutes));
   const leaders = weeks.flatMap(({ leadPet }) =>
     leadPet && leadPet.plannedMinutes > 0 ? [leadPet] : [],
   );
@@ -173,18 +175,6 @@ function LastWeeks({ weeks }: { weeks: HistoryWeek[] }) {
         {weeks.length < 4 && (
           <Typography className="text-muted text-sm">{`Showing ${weeks.length} completed ${weeks.length === 1 ? 'week' : 'weeks'}`}</Typography>
         )}
-        {trends.length > 0 && (
-          <View className="flex-row flex-wrap gap-x-4 gap-y-1">
-            <View className="flex-row items-center gap-1.5">
-              <View className="bg-pen-sleep-ink h-1.5 w-4 rounded-full" />
-              <Typography className="text-muted text-xs">Planned</Typography>
-            </View>
-            <View className="flex-row items-center gap-1.5">
-              <View className="bg-accent h-1.5 w-4 rounded-full" />
-              <Typography className="text-muted text-xs">Logged</Typography>
-            </View>
-          </View>
-        )}
       </View>
       {trends.map((pet) => {
         const nap =
@@ -196,12 +186,13 @@ function LastWeeks({ weeks }: { weeks: HistoryWeek[] }) {
             ? `${pet.name} got ${Math.round(pet.percentageOfPlan)}% of its plan`
             : pet.nappingWeeks > 0 && !pet.actualMinutes
               ? nap
-              : `${formatMinutes(pet.actualMinutes)} logged · No time planned`;
+              : undefined;
         return (
           <PetTimeRow
             key={pet.petId}
             pet={pet}
             label={line}
+            maxPlanned={maxPlanned}
             sleeping={pet.nappingWeeks === weeks.length}
           />
         );
@@ -249,6 +240,7 @@ function WeekCard({
   const total = `${formatMinutes(week.actualMinutes)} of ${formatMinutes(week.weeklyHours * 60)}`;
   const Chevron = open ? ChevronUp : ChevronDown;
   const names = new Map(week.pets.map((pet) => [pet.petId, pet.name]));
+  const maxPlanned = Math.max(0, ...week.pets.map((pet) => pet.plannedMinutes));
   return (
     <Card className={`${cardClass} gap-0 p-0`}>
       <PressableFeedback
@@ -280,12 +272,7 @@ function WeekCard({
       {open && (
         <View className="border-pen-line gap-3.5 border-t px-4 pt-3.5 pb-4">
           {week.pets.map((pet) => (
-            <PetTimeRow
-              key={pet.petId}
-              pet={pet}
-              sleeping={pet.napping}
-              label={`${formatMinutes(pet.actualMinutes)} logged · ${formatMinutes(pet.plannedMinutes)} planned`}
-            />
+            <PetTimeRow key={pet.petId} pet={pet} sleeping={pet.napping} maxPlanned={maxPlanned} />
           ))}
           <View className="border-pen-line gap-2 border-t pt-3">
             <Typography.Heading type="h3" className="text-sm font-bold">
@@ -320,16 +307,17 @@ function WeekCard({
 function PetTimeRow({
   pet,
   label,
+  maxPlanned,
   sleeping,
 }: {
   pet: HistoryPet;
-  label: string;
+  label?: string;
+  maxPlanned: number;
   sleeping: boolean;
 }) {
-  const scale = Math.max(1, pet.plannedMinutes, pet.actualMinutes);
   return (
     <View
-      className={`flex-row items-center gap-2.5 ${sleeping ? 'bg-pen-sleep rounded-xl p-2' : ''}`}
+      className={`flex-row items-center gap-2.5 px-2 ${sleeping ? 'bg-pen-sleep rounded-xl py-2' : ''}`}
     >
       <View
         className={`w-10 items-center justify-center ${sleeping ? 'opacity-60' : ''}`}
@@ -357,23 +345,18 @@ function PetTimeRow({
             />
           )}
         </View>
-        <Typography className={`${sleeping ? 'text-pen-sleep-ink' : 'text-muted'} text-xs`}>
-          {label}
-        </Typography>
-        <View className="mt-0.5 gap-1" aria-hidden>
-          <View className="bg-pen-track h-1 rounded-full">
-            <View
-              className="bg-pen-sleep-ink h-full rounded-full"
-              style={{ width: `${(pet.plannedMinutes / scale) * 100}%` }}
-            />
-          </View>
-          <View className="bg-pen-track h-1 rounded-full">
-            <View
-              className={`${sleeping ? 'bg-pen-sleep-ink' : 'bg-accent'} h-full rounded-full`}
-              style={{ width: `${(pet.actualMinutes / scale) * 100}%` }}
-            />
-          </View>
-        </View>
+        {label && (
+          <Typography className={`${sleeping ? 'text-pen-sleep-ink' : 'text-muted'} text-xs`}>
+            {label}
+          </Typography>
+        )}
+        <CareComparisonBar
+          animal={pet.animal}
+          planned={pet.plannedMinutes}
+          given={pet.actualMinutes}
+          maxPlanned={maxPlanned}
+          sleeping={sleeping}
+        />
       </View>
     </View>
   );

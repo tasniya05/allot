@@ -183,21 +183,14 @@ describe('getWeekSummary', () => {
     checkInDone: false,
   };
 
-  test('uses the same scale for every pet when actual care exceeds the largest plan', () => {
+  test('keeps each saved plan and all care given, even when care exceeds it', () => {
     const unequalPlan = { ...record, plannedMinutes: { lion: 450, fox: 225, owl: 225 } };
     const { entries } = getWeekSummary(unequalPlan, pets, [
       makeLog('fox', 600),
       makeLog('owl', 150),
     ]);
-    expect(entries.map(({ plannedPercent }) => plannedPercent)).toEqual([75, 37.5, 37.5]);
-    expect(entries.map(({ givenPercent }) => givenPercent)).toEqual([0, 100, 25]);
-  });
-
-  test('uses the largest plan as the scale when no care was given', () => {
-    const unequalPlan = { ...record, plannedMinutes: { lion: 450, fox: 225, owl: 225 } };
-    expect(
-      getWeekSummary(unequalPlan, pets, []).entries.map(({ plannedPercent }) => plannedPercent),
-    ).toEqual([100, 50, 50]);
+    expect(entries.map(({ planned }) => planned)).toEqual([450, 225, 225]);
+    expect(entries.map(({ given }) => given)).toEqual([0, 600, 150]);
   });
 
   test('calls 314 of 900 minutes a light week and excludes logs from other weeks', () => {

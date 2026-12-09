@@ -1,4 +1,4 @@
-// Native paint tokens for SVG and icon colors.
+// Native paint tokens for illustrations, icons, and care bars.
 export const penPaint = {
   ink: '#3e302e',
   outline: '#624336',
@@ -17,4 +17,12 @@ export const penPaint = {
   slothDeep: '#71574f',
   owl: '#aa87a9',
   owlDeep: '#765d7d',
+} as const;
+
+export const careExtraPaint = {
+  lion: penPaint.crown,
+  fox: '#91402d',
+  panda: '#302f37',
+  sloth: penPaint.slothDeep,
+  owl: penPaint.owlDeep,
 } as const;
