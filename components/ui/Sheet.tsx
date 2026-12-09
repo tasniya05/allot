@@ -14,6 +14,7 @@ import { cn } from '@/lib/utils';
 export interface SheetProps {
   isPresented: boolean;
   onDismiss: () => void;
+  isDismissible?: boolean;
   /** Leave out to size the sheet to its content. */
   snapPoints?: ('half' | 'full')[];
   children: ReactNode;
@@ -24,10 +25,16 @@ interface SheetPartProps {
   children: ReactNode;
 }
 
-const DismissContext = createContext<() => void>(() => {});
+const DismissContext = createContext<(() => void) | null>(null);
 
 // Inputs inside a sheet need variant="secondary": the default field color matches the sheet background.
-function SheetRoot({ isPresented, onDismiss, snapPoints, children }: SheetProps) {
+function SheetRoot({
+  isPresented,
+  onDismiss,
+  isDismissible = true,
+  snapPoints,
+  children,
+}: SheetProps) {
   const sheetRef = useRef<BottomSheetModal>(null);
   const shownRef = useRef(false);
   const overlay = useThemeColor('overlay');
@@ -45,7 +52,7 @@ function SheetRoot({ isPresented, onDismiss, snapPoints, children }: SheetProps)
     <BottomSheetModal
       ref={sheetRef}
       snapPoints={snapPoints?.map((point) => (point === 'half' ? '50%' : '100%'))}
-      enablePanDownToClose
+      enablePanDownToClose={isDismissible}
       backgroundStyle={{ backgroundColor: overlay }}
       modifiers={scrolls ? scrollingSheetModifiers : undefined}
       contentWindowInsets={scrolls ? { top: insets.top } : undefined}
@@ -54,7 +61,7 @@ function SheetRoot({ isPresented, onDismiss, snapPoints, children }: SheetProps)
         onDismiss();
       }}
     >
-      <DismissContext value={onDismiss}>
+      <DismissContext value={isDismissible ? onDismiss : null}>
         <BottomSheetView style={scrolls ? { flex: 1 } : undefined}>
           <View className={scrolls ? 'flex-1 gap-4' : cn('gap-4', fittedSheetBottomClass)}>
             {children}
@@ -82,7 +89,11 @@ function SheetHeader({
         <Typography.Heading type="h4" className="flex-1">
           {title}
         </Typography.Heading>
-        <CloseButton onPress={dismiss} />
+        <CloseButton
+          accessibilityLabel="Close sheet"
+          isDisabled={!dismiss}
+          onPress={dismiss ?? undefined}
+        />
       </View>
       {description ? (
         <Typography.Paragraph color="muted">{description}</Typography.Paragraph>

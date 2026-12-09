@@ -3,9 +3,12 @@ import { describe, expect, it } from 'vitest';
 import {
   addTask,
   completeTask,
+  finishTask,
   getDoneThisWeek,
   getOpenTasks,
+  getTaskEstimate,
   getTaskTime,
+  parseTaskMinutes,
   type Task,
 } from '../tasks';
 import { makeLog, makePet, weekStartDate } from './fixtures';
@@ -32,6 +35,55 @@ const owl = makePet('owl');
 const fox = makePet('fox');
 const sleeping = { ...owl, status: 'hibernating' as const };
 const input = (id: string, title = `Task ${id}`) => ({ id, title, createdAt: weekStartDate });
+
+describe('task finish time', () => {
+  it('uses the full size estimate as the suggested amount, or no suggestion for an unsized task', () => {
+    expect(getTaskEstimate({ size: 'S' })).toBe(30);
+    expect(getTaskEstimate({ size: 'M' })).toBe(60);
+    expect(getTaskEstimate({ size: 'L' })).toBe(120);
+    expect(getTaskEstimate({})).toBeNull();
+  });
+
+  it('accepts only positive whole minutes', () => {
+    expect(parseTaskMinutes(' 45 ')).toBe(45);
+    for (const draft of ['', '0', '-2', '1.5', '4m', '1e2', '9007199254740992']) {
+      expect(parseTaskMinutes(draft)).toBeNull();
+    }
+  });
+
+  it('appends only the additional minutes, links them, and completes the task in one update', () => {
+    const title = 'Complete Java tutorial 4';
+    const existing = { ...makeLog('owl', 45), taskId: '1' };
+    const data = { tasks: addTask([], owl, input('1', title)), careLogs: [existing] };
+    const next = finishTask(data, owl, '1', weekStartDate, 30);
+    expect(data.tasks[0].done).toBe(false);
+    expect(data.careLogs).toEqual([existing]);
+    expect(next.tasks[0]).toMatchObject({ done: true, doneAt: weekStartDate });
+    expect(next.careLogs[0]).toBe(existing);
+    expect(next.careLogs[1]).toEqual({
+      id: `care-${weekStartDate}-1`,
+      petId: owl.id,
+      minutes: 30,
+      timestamp: weekStartDate,
+      taskId: '1',
+      taskTitle: title,
+    });
+    expect(getTaskTime('1', next.careLogs)).toBe(75);
+    expect(finishTask(next, owl, '1', weekStartDate, 30)).toBe(next);
+  });
+
+  it('can finish without changing the log and rejects unavailable tasks or invalid minutes', () => {
+    const data = { tasks: addTask([], owl, input('1')), careLogs: [makeLog('owl', 45)] };
+    const next = finishTask(data, owl, '1', weekStartDate, null);
+    expect(next.tasks[0]).toMatchObject({ done: true, doneAt: weekStartDate });
+    expect(next.careLogs).toBe(data.careLogs);
+    expect(finishTask(data, sleeping, '1', weekStartDate, 15)).toBe(data);
+    expect(finishTask(data, fox, '1', weekStartDate, 15)).toBe(data);
+    expect(finishTask(data, owl, 'missing', weekStartDate, 15)).toBe(data);
+    expect(finishTask(data, owl, '1', weekStartDate, 0)).toBe(data);
+    expect(finishTask(data, owl, '1', weekStartDate, 1.5)).toBe(data);
+  });
+});
 
 describe('pet tasks', () => {
   it('adds trimmed tasks without mutating the list and shows the earliest open task first', () => {

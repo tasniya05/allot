@@ -10,6 +10,7 @@ import type { CareLog } from '@/lib/allotStore';
 import { formatMinutes } from '@/lib/care';
 import { penPaint } from '@/lib/penTheme';
 import {
+  getTaskEstimate,
   getTaskTime,
   MAX_OPEN_TASKS,
   TASK_SIZE_MINUTES,
@@ -69,8 +70,9 @@ export function PetTasks({
 
   function taskTimeLabel(task: Task) {
     const total = formatMinutes(getTaskTime(task.id, careLogs));
-    return task.size
-      ? `Estimated ${formatMinutes(TASK_SIZE_MINUTES[task.size])} · took ${total}`
+    const estimate = getTaskEstimate(task);
+    return estimate !== null
+      ? `Estimated ${formatMinutes(estimate)} · took ${total}`
       : `${total} logged`;
   }
 
