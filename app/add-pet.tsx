@@ -13,13 +13,14 @@ import { MAX_ACTIVE_PETS, type Animal, type Pet } from '@/lib/allotStore';
 import { DEFAULT_PAW_WEIGHT } from '@/lib/care';
 import { usePenPaint } from '@/lib/penTheme';
 import { useThemePack } from '@/lib/themes/useThemePack';
-import { companionLimitMessage } from '@/lib/themes';
+import { companionLimitMessage, getDisplayName } from '@/lib/themes';
+import { getNewCompanionNames, validateCompanionFields } from '@/lib/companionForm';
 import type { CompanionIcon } from '@/lib/themes/minimal';
 import { usePenSession } from '@/lib/penSession';
 
 export default function AddPetScreen() {
   const penPaint = usePenPaint();
-  const { copy } = useThemePack();
+  const { id: theme, copy } = useThemePack();
   const [icon, setIcon] = useState<CompanionIcon>();
   const navigation = useNavigation();
   const { bottom: bottomInset } = useSafeAreaInsets();
@@ -36,7 +37,7 @@ export default function AddPetScreen() {
 
   const draft: Pet = {
     id: 'new-pet-preview',
-    name: name.trim(),
+    ...getNewCompanionNames(name, animal, theme),
     animal,
     icon,
     lifeArea: lifeArea.trim(),
@@ -48,7 +49,8 @@ export default function AddPetScreen() {
 
   async function welcomePet() {
     if (!data || full || savingRef.current) return;
-    if (!draft.name || !draft.lifeArea) {
+    const { nameInvalid, areaInvalid } = validateCompanionFields(name, lifeArea, theme);
+    if (nameInvalid || areaInvalid) {
       setShowErrors(true);
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
       return;
@@ -154,8 +156,8 @@ export default function AddPetScreen() {
                   <Button.Label className="min-w-0 shrink text-center" numberOfLines={1}>
                     {saving
                       ? 'Saving…'
-                      : draft.name
-                        ? `Welcome ${draft.name}`
+                      : theme !== 'minimal' && getDisplayName(draft, theme)
+                        ? `Welcome ${getDisplayName(draft, theme)}`
                         : `Add ${copy.companion}`}
                   </Button.Label>
                 </Button>

@@ -1,5 +1,6 @@
 import { Card, PressableFeedback, Typography } from 'heroui-native';
 import { CompanionLeadIcon, CompanionRestIcon } from './CompanionMarks';
+import { getDisplayName } from '@/lib/themes';
 import { useThemePack } from '@/lib/themes/useThemePack';
 import { View, useWindowDimensions } from 'react-native';
 
@@ -36,14 +37,14 @@ export function WeeklyCare({
   care: Readonly<Record<string, number>>;
 }) {
   const penPaint = usePenPaint();
-  const { copy } = useThemePack();
+  const { id: theme, copy } = useThemePack();
   const { width } = useWindowDimensions();
   const budget = weeklyHours * 60;
   const segments = pets
     .filter((pet) => care[pet.id] > 0)
     .map((pet) => ({
       id: pet.id,
-      name: pet.name,
+      name: getDisplayName(pet, theme),
       minutes: care[pet.id],
       color: penPaint[pet.animal],
     }));
@@ -81,14 +82,14 @@ export function WeeklyCare({
 type PenCardActions = { pet: Pet; onOpen: () => void };
 
 function OpenPetCard({ pet, onOpen }: Pick<PenCardActions, 'pet' | 'onOpen'>) {
-  const { copy } = useThemePack();
+  const { id: theme, copy } = useThemePack();
   return (
     <PressableFeedback
       animation={false}
       className="absolute inset-0"
       testID={`open-pet-${pet.id}`}
       accessibilityRole="button"
-      accessibilityLabel={`Open ${pet.name}, ${pet.status === 'hibernating' ? copy.hibernated : pet.lifeArea}`}
+      accessibilityLabel={`Open ${getDisplayName(pet, theme)}${pet.status === 'hibernating' ? `, ${copy.hibernated}` : theme !== 'minimal' ? `, ${pet.lifeArea}` : ''}`}
       onPress={onOpen}
     />
   );
@@ -118,7 +119,7 @@ export function ActivePetCard({
   onPet: () => void;
 }) {
   const penPaint = usePenPaint();
-  const { copy, hasSpeech } = useThemePack();
+  const { id: theme, copy, hasSpeech } = useThemePack();
   const palette = animalStyles[pet.animal];
   const badge = moodStyles[mood];
 
@@ -129,7 +130,7 @@ export function ActivePetCard({
         className={`flex-row items-center gap-2.5 rounded-[17px] border px-2.5 py-1 ${lead ? 'border-pen-honey-line bg-pen-honey' : 'border-pen-line bg-pen-paper'}`}
       >
         <View
-          className={`z-10 size-[54px] items-center justify-center rounded-[13px] ${lead ? 'bg-pen-honey-line' : palette.tile}`}
+          className={`z-10 size-[54px] items-center justify-center rounded-[13px] ${theme === 'minimal' ? '' : lead ? 'bg-pen-honey-line' : palette.tile}`}
           pointerEvents="box-none"
         >
           <PetSprite
@@ -138,7 +139,7 @@ export function ActivePetCard({
             mood={mood}
             size={59}
             delay={index * 380}
-            petting={{ id: pet.id, name: pet.name, onPet }}
+            petting={{ id: pet.id, name: getDisplayName(pet, theme), onPet }}
           />
         </View>
         <View className="min-w-0 flex-1" pointerEvents="none">
@@ -147,9 +148,9 @@ export function ActivePetCard({
               <Typography.Heading
                 type="h3"
                 className="shrink text-[17px] leading-5 font-bold"
-                numberOfLines={1}
+                numberOfLines={theme === 'minimal' ? 2 : 1}
               >
-                {pet.name}
+                {getDisplayName(pet, theme)}
               </Typography.Heading>
               {lead && (
                 <View accessible accessibilityLabel={copy.lead}>
@@ -166,9 +167,15 @@ export function ActivePetCard({
               </Typography>
             </View>
           </View>
-          <Typography className="text-muted text-[12px] leading-4" numberOfLines={1}>
-            {nextTask ? `${pet.lifeArea} · Next: ${nextTask}` : pet.lifeArea}
-          </Typography>
+          {(theme !== 'minimal' || nextTask) && (
+            <Typography className="text-muted text-[12px] leading-4" numberOfLines={1}>
+              {theme === 'minimal'
+                ? `Next: ${nextTask}`
+                : nextTask
+                  ? `${pet.lifeArea} · Next: ${nextTask}`
+                  : pet.lifeArea}
+            </Typography>
+          )}
           <View className="mt-1">
             <CareComparisonBar
               animal={pet.animal}
@@ -200,7 +207,7 @@ export function SleepingPet({
   pettingLine?: string;
 }) {
   const penPaint = usePenPaint();
-  const { copy, hasSpeech } = useThemePack();
+  const { id: theme, copy, hasSpeech } = useThemePack();
   return (
     <Card
       variant="transparent"
@@ -212,14 +219,18 @@ export function SleepingPet({
           identity={pet}
           size={46}
           sleeping
-          petting={{ id: pet.id, name: pet.name, onPet }}
+          petting={{ id: pet.id, name: getDisplayName(pet, theme), onPet }}
         />
       </View>
       <View className="min-w-0 flex-1" pointerEvents="none">
         <Typography className="text-pen-sleep-ink text-[15px] leading-5 font-bold">
-          {pet.name}
+          {getDisplayName(pet, theme)}
         </Typography>
-        <Typography className="text-pen-sleep-ink text-[12px] leading-4">{pet.lifeArea}</Typography>
+        {theme !== 'minimal' && (
+          <Typography className="text-pen-sleep-ink text-[12px] leading-4">
+            {pet.lifeArea}
+          </Typography>
+        )}
       </View>
       <View className="flex-row items-center gap-1.5 px-1" accessible={false}>
         <CompanionRestIcon size={13} strokeWidth={1.8} color={penPaint.sleeping} />

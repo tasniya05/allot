@@ -7,6 +7,7 @@ import { useReducedMotion } from 'react-native-reanimated';
 import { type AllotData, type Pet } from '@/lib/allotStore';
 import { getLeads, getShares } from '@/lib/care';
 import { animateShare } from '@/lib/shareMotion';
+import { getDisplayName } from '@/lib/themes';
 import { useThemePack } from '@/lib/themes/useThemePack';
 import { usePenPaint } from '@/lib/penTheme';
 
@@ -16,10 +17,11 @@ function formatShare(minutes: number) {
 }
 
 export function PetSharePreview({ data, draft }: { data: AllotData; draft: Pet }) {
-  const { copy } = useThemePack();
+  const { id: theme, copy } = useThemePack();
+  const displayName = getDisplayName(draft, theme);
   const penPaint = usePenPaint();
   const reducedMotion = useReducedMotion();
-  const hasName = Boolean(draft.name);
+  const hasName = Boolean(displayName);
   const [progress, setProgress] = useState(1);
 
   useEffect(() => {
@@ -34,7 +36,7 @@ export function PetSharePreview({ data, draft }: { data: AllotData; draft: Pet }
     .sort((a, b) => Number(leads.has(b)) - Number(leads.has(a)));
   const before = getShares(data.pets, data.settings.weeklyHours);
   const after = getShares(nextPets, data.settings.weeklyHours);
-  const name = draft.name || `New ${copy.companion}`;
+  const name = displayName || `New ${copy.companion}`;
   const shownProgress = reducedMotion || !hasName ? 1 : progress;
 
   return (
@@ -52,7 +54,8 @@ export function PetSharePreview({ data, draft }: { data: AllotData; draft: Pet }
       {active.map((pet) => {
         const from = before[pet.id];
         const to = after[pet.id];
-        const label = leads.has(pet) ? `${pet.name} (${copy.lead.toLowerCase()})` : pet.name;
+        const petName = getDisplayName(pet, theme);
+        const label = leads.has(pet) ? `${petName} (${copy.lead.toLowerCase()})` : petName;
         return (
           <View
             key={pet.id}

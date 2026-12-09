@@ -1,5 +1,4 @@
 import { PressableFeedback } from 'heroui-native';
-import { Pause } from 'lucide-react-native';
 import { useEffect, type ComponentProps } from 'react';
 import { View } from 'react-native';
 import Animated, {
@@ -20,56 +19,23 @@ export type CompanionSpriteProps = ComponentProps<typeof PetsSprite> & {
   identity?: { name: string; lifeArea?: string; icon?: CompanionIcon };
 };
 
-function MinimalArt({ animal, mood = 'happy', sleeping, size, identity }: CompanionSpriteProps) {
+function MinimalArt({ animal, sleeping, size, identity }: CompanionSpriteProps) {
   const paint = usePenPaint();
-  const Icon =
-    iconArt[identity?.icon ?? suggestIcon(identity?.name ?? '', identity?.lifeArea ?? '')];
+  const Icon = iconArt[identity?.icon ?? suggestIcon('', identity?.lifeArea ?? '')];
   const edge = size * 0.76;
-  const glyph = edge * 0.47;
-  const color = sleeping ? paint.paused : paint[animal];
-  const glyphTop = (edge - glyph) / 2 - 2;
   return (
     <View
       style={{
         width: edge,
         height: edge,
-        borderRadius: edge * 0.24,
-        borderWidth: 2,
-        borderColor: color,
-        overflow: 'hidden',
+        borderRadius: edge / 2,
+        borderWidth: edge < 45 ? 1 : 1.5,
+        borderColor: sleeping ? paint.paused : paint[animal],
         alignItems: 'center',
         justifyContent: 'center',
-        backgroundColor: mood === 'happy' || sleeping ? color : 'transparent',
       }}
     >
-      <Icon
-        size={glyph}
-        strokeWidth={1.8}
-        color={sleeping ? paint.pausedInk : mood === 'happy' ? paint.tileInk : paint.ink}
-      />
-      {!sleeping && mood === 'okay' && (
-        <View
-          style={{
-            position: 'absolute',
-            top: edge / 2 - 2,
-            left: 0,
-            right: 0,
-            bottom: 0,
-            alignItems: 'center',
-            overflow: 'hidden',
-            backgroundColor: color,
-          }}
-        >
-          <View style={{ position: 'absolute', top: glyphTop - (edge / 2 - 2) }}>
-            <Icon size={glyph} strokeWidth={1.8} color={paint.tileInk} />
-          </View>
-        </View>
-      )}
-      {sleeping && (
-        <View className="bg-pen-paper absolute right-0.5 bottom-0.5 rounded-full p-0.5">
-          <Pause size={Math.max(8, edge * 0.2)} color={paint.ink} strokeWidth={2} />
-        </View>
-      )}
+      <Icon size={edge * 0.47} strokeWidth={1.8} color={sleeping ? paint.paused : paint.ink} />
     </View>
   );
 }

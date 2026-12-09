@@ -16,8 +16,8 @@ import { MAX_ACTIVE_PETS, type AllotData, type Pet } from '@/lib/allotStore';
 import { getWeekSummary } from '@/lib/care';
 import { usePenSession } from '@/lib/penSession';
 import { usePenPaint } from '@/lib/penTheme';
+import { companionLimitMessage, getDisplayName } from '@/lib/themes';
 import { useThemePack } from '@/lib/themes/useThemePack';
-import { companionLimitMessage } from '@/lib/themes';
 import { formatWeekRange } from '@/lib/usePen';
 import {
   checkInDraft,
@@ -253,7 +253,9 @@ function CheckInFlow({
                 />
               </View>
               <View className="flex-1">
-                <Typography className="text-base font-bold">{item.name}</Typography>
+                <Typography className="text-base font-bold">
+                  {getDisplayName(item, theme)}
+                </Typography>
                 <Typography className="text-muted text-xs font-semibold">
                   {item.status === 'active'
                     ? theme === 'pets'
@@ -264,7 +266,7 @@ function CheckInFlow({
               </View>
               <Switch
                 testID={`check-in-awake-${item.id}`}
-                accessibilityLabel={`Keep ${item.name} active`}
+                accessibilityLabel={`Keep ${getDisplayName(item, theme)} active`}
                 isSelected={item.status === 'active'}
                 onSelectedChange={(awake) => togglePet(item, awake)}
               >
@@ -334,13 +336,19 @@ function WeekReview({
   dayLink: ReactNode;
 }) {
   const penPaint = usePenPaint();
-  const { copy } = useThemePack();
+  const { id: theme, copy } = useThemePack();
   const record = getWeekRecord(data.weekRecords, week);
   const summary = record
-    ? getWeekSummary(record, data.pets, data.careLogs, {
-        companion: copy.companion,
-        lead: copy.lead.toLowerCase(),
-      })
+    ? getWeekSummary(
+        record,
+        data.pets,
+        data.careLogs,
+        {
+          companion: copy.companion,
+          lead: copy.lead.toLowerCase(),
+        },
+        theme,
+      )
     : null;
   const maxPlanned = Math.max(0, ...Object.values(record?.plannedMinutes ?? {}));
   return (
@@ -385,7 +393,7 @@ function WeekReview({
             <PetSprite animal={pet.animal} identity={pet} size={52} sleeping={!planned} />
           </View>
           <View className="min-w-0 flex-1 gap-1.5">
-            <Typography className="text-base font-bold">{pet.name}</Typography>
+            <Typography className="text-base font-bold">{getDisplayName(pet, theme)}</Typography>
             <CareComparisonBar
               animal={pet.animal}
               planned={planned}

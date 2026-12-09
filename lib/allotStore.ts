@@ -43,6 +43,7 @@ export interface Settings {
 export interface Pet {
   id: string;
   name: string;
+  plantName?: string;
   animal: Animal;
   icon?: CompanionIcon;
   lifeArea: string;
@@ -61,7 +62,7 @@ export interface CareLog {
   petName?: string;
 }
 
-export type PetIdentity = Pick<Pet, 'name' | 'animal' | 'lifeArea' | 'icon'>;
+export type PetIdentity = Pick<Pet, 'name' | 'plantName' | 'animal' | 'lifeArea' | 'icon'>;
 
 export interface WeekRecord {
   weekStartDate: string;
@@ -224,10 +225,12 @@ export async function loadAllot(now: Date): Promise<AllotData | null> {
   } = JSON.parse(stored);
   const migratePet = ({ isLead: _ignored, weight, ...pet }: StoredPet): Pet => ({
     ...pet,
+    plantName: pet.plantName ?? '',
     weight: weight ?? DEFAULT_PAW_WEIGHT,
   });
   const migrateWeek = ({ leadPetId: _ignored, ...record }: StoredWeek): WeekRecord => record;
-  const needsPetMigration = (pet: StoredPet) => 'isLead' in pet || pet.weight == null;
+  const needsPetMigration = (pet: StoredPet) =>
+    'isLead' in pet || pet.weight == null || pet.plantName == null;
   const savedSettings = {
     ...data.settings,
     checkInDay: data.settings.checkInDay ?? DEFAULT_CHECK_IN_DAY,

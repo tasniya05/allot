@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { pickSpeech, plantMoodSpeech, plantSpeech } from '../petSpeech';
-import { formatWeightUnit, themePacks } from '../themes';
+import { formatWeightUnit, getDisplayName, themePacks } from '../themes';
 import { suggestIcon } from '../themes/minimal';
 import { companionKinds } from '../themes/types';
 
@@ -80,4 +80,29 @@ test.each([
   ['', '', 'sparkles'],
 ])('suggests a relevant icon for %s / %s', (name, lifeArea, icon) => {
   expect(suggestIcon(name, lifeArea)).toBe(icon);
+});
+
+test('uses independent theme names and the life area in Minimal', () => {
+  const pet = {
+    name: 'Leo',
+    plantName: 'Sunny',
+    lifeArea: 'Career / applications',
+    animal: 'lion',
+  } as const;
+  expect(getDisplayName(pet, 'plants')).toBe('Sunny');
+  expect(getDisplayName(pet, 'minimal')).toBe('Career / applications');
+  expect(getDisplayName(pet, 'pets')).toBe('Leo');
+});
+
+test.each([
+  ['lion', 'Sunflower'],
+  ['fox', 'Fern'],
+  ['panda', 'Bamboo'],
+  ['sloth', 'Succulent'],
+  ['owl', 'Bonsai'],
+] as const)('uses the plant type for an unnamed %s', (animal, type) => {
+  const pet = { name: 'Leo', lifeArea: 'Career', animal };
+  expect(getDisplayName(pet, 'plants')).toBe(type);
+  expect(getDisplayName({ ...pet, plantName: '' }, 'plants')).toBe(type);
+  expect(getDisplayName({ ...pet, plantName: '  ' }, 'plants')).toBe(type);
 });

@@ -15,7 +15,7 @@ import {
   type PawWeight,
 } from '@/lib/care';
 import { usePenPaint } from '@/lib/penTheme';
-import { formatWeightUnit } from '@/lib/themes';
+import { formatWeightUnit, getDisplayName } from '@/lib/themes';
 import { useThemePack } from '@/lib/themes/useThemePack';
 import { useAnimatedShare } from '@/lib/shareMotion';
 
@@ -50,11 +50,11 @@ function PawPicker({
   onChange: (weight: PawWeight) => void;
 }) {
   const penPaint = usePenPaint();
-  const { copy } = useThemePack();
+  const { id: theme, copy } = useThemePack();
   return (
     <View
       accessibilityRole="radiogroup"
-      accessibilityLabel={`${formatWeightUnit(copy.weightUnit, 2)} for ${pet.name}`}
+      accessibilityLabel={`${formatWeightUnit(copy.weightUnit, 2)} for ${getDisplayName(pet, theme)}`}
       className="flex-row gap-1.5"
     >
       {PAW_WEIGHTS.map((weight) => {
@@ -66,7 +66,7 @@ function PawPicker({
             isDisabled={disabled}
             accessibilityRole="radio"
             accessibilityState={{ checked: weight === pet.weight }}
-            accessibilityLabel={`${weight} ${formatWeightUnit(copy.weightUnit, weight)} for ${pet.name}`}
+            accessibilityLabel={`${weight} ${formatWeightUnit(copy.weightUnit, weight)} for ${getDisplayName(pet, theme)}`}
             className={`h-11 min-w-0 flex-1 rounded-xl border px-0 ${filled ? 'bg-pen-rose-wash border-transparent' : 'border-pen-line bg-transparent'}`}
             onPress={() => onChange(weight)}
           >
@@ -182,7 +182,7 @@ export function ShareEditorFields({
   onEmptyAction?: () => void;
 }) {
   const penPaint = usePenPaint();
-  const { copy } = useThemePack();
+  const { id: theme, copy } = useThemePack();
   const shares = getShares(pets, weeklyHours);
   const active = pets.filter((pet) => pet.status === 'active');
   const leads = new Set(getLeads(pets));
@@ -208,7 +208,9 @@ export function ShareEditorFields({
                     <PetSprite animal={pet.animal} identity={pet} size={47} />
                   </View>
                   <View className="flex-1">
-                    <Typography className="text-base font-bold">{pet.name}</Typography>
+                    <Typography className="text-base font-bold">
+                      {getDisplayName(pet, theme)}
+                    </Typography>
                     {leads.has(pet) && (
                       <View className="flex-row items-center gap-1">
                         <CompanionLeadIcon size={13} strokeWidth={1.8} color={penPaint.crown} />

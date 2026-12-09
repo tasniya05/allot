@@ -22,6 +22,8 @@ import { DEFAULT_PAW_WEIGHT } from '@/lib/care';
 import { usePenPaint } from '@/lib/penTheme';
 import { usePenSession } from '@/lib/penSession';
 import { useThemePack } from '@/lib/themes/useThemePack';
+import { getDisplayName } from '@/lib/themes';
+import { getNewCompanionNames, validateCompanionFields } from '@/lib/companionForm';
 import type { CompanionIcon } from '@/lib/themes/minimal';
 import { ThemeChoices } from './ThemeChoices';
 import { CompanionWeightIcon } from './CompanionMarks';
@@ -109,9 +111,8 @@ export function AllotSetup({ onComplete }: { onComplete: (data: AllotData) => Pr
   }, [stage, saving, pets.length]);
 
   function addPet() {
-    const petName = name.trim();
-    const area = lifeArea.trim();
-    if (!petName || !area) {
+    const { nameInvalid, areaInvalid } = validateCompanionFields(name, lifeArea, theme);
+    if (nameInvalid || areaInvalid) {
       setShowErrors(true);
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
       return;
@@ -122,10 +123,10 @@ export function AllotSetup({ onComplete }: { onComplete: (data: AllotData) => Pr
       ...pets,
       {
         id: `pet-${createdAt}-${pets.length}`,
-        name: petName,
+        ...getNewCompanionNames(name, animal, theme),
         animal,
         icon,
-        lifeArea: area,
+        lifeArea: lifeArea.trim(),
         status: 'active',
         weight: DEFAULT_PAW_WEIGHT,
         createdAt,
@@ -221,8 +222,12 @@ export function AllotSetup({ onComplete }: { onComplete: (data: AllotData) => Pr
                 >
                   <PetSprite animal={pet.animal} identity={pet} size={51} />
                   <View className="min-w-0 flex-1">
-                    <Typography className="text-base font-bold">{pet.name}</Typography>
-                    <Typography className="text-muted text-sm">{pet.lifeArea}</Typography>
+                    <Typography className="text-base font-bold">
+                      {getDisplayName(pet, theme)}
+                    </Typography>
+                    {theme !== 'minimal' && (
+                      <Typography className="text-muted text-sm">{pet.lifeArea}</Typography>
+                    )}
                   </View>
                 </Animated.View>
               ))}

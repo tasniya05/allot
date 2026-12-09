@@ -1,5 +1,6 @@
 import type { AllotData, Animal, PetIdentity, WeekRecord } from './allotStore';
 import { getLogsThisWeek, getPlannedLeadIds, getWeekEnd } from './care';
+import { getDisplayName } from './themes';
 import { TASK_SIZE_MINUTES, type Task, type TaskSize } from './tasks';
 
 export interface HistoryPet {
@@ -28,9 +29,9 @@ export function recordHistoryNames(
   previousRecords: readonly WeekRecord[],
 ): AllotData {
   const details = new Map<string, PetIdentity>(
-    data.pets.map(({ id, name, animal, lifeArea, icon }) => [
+    data.pets.map(({ id, name, plantName, animal, lifeArea, icon }) => [
       id,
-      { name, animal, lifeArea, ...(icon ? { icon } : {}) },
+      { name, plantName, animal, lifeArea, ...(icon ? { icon } : {}) },
     ]),
   );
   const previousByWeek = new Map(previousRecords.map((record) => [record.weekStartDate, record]));
@@ -98,15 +99,23 @@ export function getWeekHistory(data: AllotData): HistoryWeek[] {
       const livePet = knownPets.get(petId);
       const details = snapshot ?? livePet ?? knownDetails.get(petId);
       const plannedMinutes = record.plannedMinutes[petId] ?? 0;
+      const theme = data.settings.companionTheme;
+      const name =
+        theme === 'pets'
+          ? (snapshot?.name ??
+            livePet?.name ??
+            names.get(petId) ??
+            details?.name ??
+            knownNames.get(petId) ??
+            'Old pet')
+          : details
+            ? getDisplayName(details, theme)
+            : theme === 'plants'
+              ? 'Old plant'
+              : 'Old area';
       return {
         petId,
-        name:
-          snapshot?.name ??
-          livePet?.name ??
-          names.get(petId) ??
-          details?.name ??
-          knownNames.get(petId) ??
-          'Old pet',
+        name,
         animal: details?.animal,
         ...(livePet?.icon || details?.icon ? { icon: livePet?.icon ?? details?.icon } : {}),
         lifeArea: details?.lifeArea,

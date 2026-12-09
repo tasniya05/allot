@@ -60,9 +60,7 @@ const lightInterfacePaint = {
   ...penPaint,
   panda: '#9c76a2',
   onAccent: '#fff8f0',
-  tileInk: '#281e1f',
-  paused: '#665d62',
-  pausedInk: '#ffffff',
+  paused: '#655f62',
 };
 const darkInterfacePaint: Record<keyof typeof lightInterfacePaint, string> = {
   ink: '#f4e9e1',
@@ -83,9 +81,7 @@ const darkInterfacePaint: Record<keyof typeof lightInterfacePaint, string> = {
   owl: '#cba7e7',
   owlDeep: '#a77fbf',
   onAccent: '#391e24',
-  tileInk: '#281e1f',
-  paused: '#655d68',
-  pausedInk: '#ffffff',
+  paused: '#b8afb3',
 };
 const darkExtraPaint = {
   lion: '#b57332',

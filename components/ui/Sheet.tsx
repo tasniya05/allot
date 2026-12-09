@@ -107,11 +107,14 @@ function SheetBody({
   className,
   contentContainerClassName,
   scroll,
-}: SheetPartProps & { scroll?: boolean; contentContainerClassName?: string }) {
+  maxHeight,
+}: SheetPartProps & { scroll?: boolean; contentContainerClassName?: string; maxHeight?: number }) {
   if (!scroll) return <View className={cn('gap-3 px-5', className)}>{children}</View>;
   return (
     <BottomSheetScrollView
       className={cn('flex-1', className)}
+      style={maxHeight === undefined ? undefined : { maxHeight }}
+      keyboardShouldPersistTaps="handled"
       contentContainerClassName={cn('pb-safe-offset-4 gap-3 px-5', contentContainerClassName)}
     >
       {children}

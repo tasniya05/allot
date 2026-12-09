@@ -1,10 +1,13 @@
 import type { CareLog, Pet, WeekRecord } from './allotStore';
+import { getDisplayName } from './themes';
+import type { CompanionTheme } from './themes/types';
 
 export function getWeekSummary(
   record: WeekRecord,
   pets: readonly Pet[],
   logs: readonly CareLog[],
   labels = { companion: 'pet', lead: 'lead' },
+  theme: CompanionTheme = 'pets',
 ) {
   const actualByPet = new Map<string, number>();
   let actual = 0;
@@ -39,7 +42,7 @@ export function getWeekSummary(
     entries,
     message:
       most && lead && most.pet.id !== lead.id
-        ? `${totals} ${most.pet.name} got the most care, even though ${lead.name} was the ${labels.lead}.`
+        ? `${totals} ${getDisplayName(most.pet, theme)} got the most care, even though ${getDisplayName(lead, theme)} was the ${labels.lead}.`
         : totals,
   };
 }

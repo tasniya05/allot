@@ -75,11 +75,31 @@ test('ignores legacy lead flags in pets, queued plans, and saved weeks', async (
   );
 
   const loaded = await loadAllot(now);
-  expect(loaded?.pets).toEqual([lion, fox]);
-  expect(loaded?.nextWeekPlan?.pets).toEqual([{ ...lion, weight: 5 }, fox]);
+  expect(loaded?.pets).toEqual([
+    { ...lion, plantName: '' },
+    { ...fox, plantName: '' },
+  ]);
+  expect(loaded?.nextWeekPlan?.pets).toEqual([
+    { ...lion, weight: 5, plantName: '' },
+    { ...fox, plantName: '' },
+  ]);
   expect(loaded?.weekRecords[0]).not.toHaveProperty('leadPetId');
   const saved = vi.mocked(AsyncStorage.setItem).mock.lastCall?.[1];
   expect(saved).toEqual(expect.any(String));
   expect(saved).not.toContain('isLead');
   expect(saved).not.toContain('leadPetId');
+});
+
+test('keeps pet and plant names separate through a reload', async () => {
+  const now = new Date(2025, 1, 5);
+  const pet = makePet('lion', { name: 'Leo', plantName: 'Sunny' });
+  const legacy = makePet('fox', { name: 'Pip' });
+  const data = createSetupData(10, [pet, legacy], now, 'plants');
+  vi.mocked(AsyncStorage.getItem).mockResolvedValue(JSON.stringify(data));
+
+  const loaded = await loadAllot(now);
+  expect(loaded?.pets).toEqual([pet, { ...legacy, plantName: '' }]);
+  const saved = vi.mocked(AsyncStorage.setItem).mock.lastCall?.[1];
+  expect(saved).toContain('"plantName":"Sunny"');
+  expect(saved).toContain('"plantName":""');
 });

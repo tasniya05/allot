@@ -30,8 +30,8 @@ import { getLeads, getLogsThisWeek, getMood, getShares } from '@/lib/care';
 import { usePenSession } from '@/lib/penSession';
 import { usePenPaint } from '@/lib/penTheme';
 import { useThemePack } from '@/lib/themes/useThemePack';
-import { companionLimitMessage } from '@/lib/themes';
-import { ChangeIconDialog } from '@/components/ChangeIconDialog';
+import { companionLimitMessage, getDisplayName } from '@/lib/themes';
+import { EditCompanionSheet } from '@/components/EditCompanionSheet';
 import { CompanionRestIcon } from '@/components/CompanionMarks';
 import {
   addTask,
@@ -52,7 +52,7 @@ function renderPetScrollComponent(props: ScrollViewProps) {
 }
 
 export default function PetScreen() {
-  const { copy } = useThemePack();
+  const { id: theme, copy } = useThemePack();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { state, data, retry, saveDisplayedPen } = usePenSession();
   const [background, foreground] = useThemeColor(['background', 'foreground']);
@@ -64,7 +64,9 @@ export default function PetScreen() {
     <Screen>
       <Stack.Screen
         options={{
-          title: pet?.name ?? `${copy.companion[0].toUpperCase()}${copy.companion.slice(1)}`,
+          title: pet
+            ? getDisplayName(pet, theme)
+            : `${copy.companion[0].toUpperCase()}${copy.companion.slice(1)}`,
           headerStyle: { backgroundColor: background },
           headerTintColor: foreground,
           headerShadowVisible: false,
@@ -124,7 +126,8 @@ function PetDetail({
 }) {
   const penPaint = usePenPaint();
   const { id: theme, copy } = useThemePack();
-  const [iconOpen, setIconOpen] = useState(false);
+  const [editOpen, setEditOpen] = useState(false);
+  const displayName = getDisplayName(pet, theme);
   const navigation = useNavigation();
   const { bottom: bottomInset } = useSafeAreaInsets();
   const reducedMotion = useReducedMotion();
@@ -290,7 +293,7 @@ function PetDetail({
     );
     void update(
       { ...data, pets },
-      `Couldn’t ${copy.hibernate.toLowerCase()} ${pet.name}. Try again.`,
+      `Couldn’t ${copy.hibernate.toLowerCase()} ${displayName}. Try again.`,
       () => {
         setConfirmNap(false);
         if (navigation.isFocused()) returnToPen();
@@ -353,19 +356,10 @@ function PetDetail({
                 busy={busy || editingCare}
                 onFeed={logPreset}
                 onCustom={openCustom}
+                onEdit={() => setEditOpen(true)}
               />
-              {theme === 'minimal' && (
-                <Button
-                  variant="outline"
-                  className="self-start"
-                  isDisabled={busy || editingCare}
-                  onPress={() => setIconOpen(true)}
-                >
-                  <Button.Label>Change icon</Button.Label>
-                </Button>
-              )}
               <PetTasks
-                name={pet.name}
+                name={displayName}
                 open={openTasks}
                 done={doneTasks}
                 careLogs={data.careLogs}
@@ -562,22 +556,16 @@ function PetDetail({
             </KeyboardStickyView>
           )}
       </View>
-      {iconOpen && (
-        <ChangeIconDialog
+      {editOpen && (
+        <EditCompanionSheet
           pet={pet}
-          onSave={(icon) =>
+          onSave={(edited) =>
             save({
               ...data,
-              pets: data.pets.map((entry) => (entry.id === pet.id ? { ...entry, icon } : entry)),
-              nextWeekPlan: data.nextWeekPlan && {
-                ...data.nextWeekPlan,
-                pets: data.nextWeekPlan.pets.map((entry) =>
-                  entry.id === pet.id ? { ...entry, icon } : entry,
-                ),
-              },
+              pets: data.pets.map((entry) => (entry.id === pet.id ? edited : entry)),
             })
           }
-          onClose={() => setIconOpen(false)}
+          onClose={() => setEditOpen(false)}
         />
       )}
       <TaskFinishSheet
@@ -605,8 +593,8 @@ function PetDetail({
           <Dialog.Content className="bg-pen-paper gap-3 rounded-[26px]">
             <Dialog.Title>
               {theme === 'pets'
-                ? `Tuck ${pet.name} in for a nap?`
-                : `${copy.hibernate}: ${pet.name}?`}
+                ? `Tuck ${displayName} in for a nap?`
+                : `${copy.hibernate}: ${displayName}?`}
             </Dialog.Title>
             <Dialog.Description>
               {theme === 'pets'

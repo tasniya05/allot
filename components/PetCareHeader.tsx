@@ -10,7 +10,7 @@ import { formatMinutes, type Mood } from '@/lib/care';
 import { usePenPaint } from '@/lib/penTheme';
 import { useThemePack } from '@/lib/themes/useThemePack';
 import { CompanionLeadIcon, CompanionRestIcon, CompanionWeightIcon } from './CompanionMarks';
-import { formatWeightUnit } from '@/lib/themes';
+import { formatWeightUnit, getDisplayName } from '@/lib/themes';
 import {
   petSpeech,
   pickSpeech,
@@ -38,6 +38,7 @@ export function PetCareHeader({
   busy,
   onFeed,
   onCustom,
+  onEdit,
 }: {
   pet: Pet;
   lead: boolean;
@@ -48,10 +49,12 @@ export function PetCareHeader({
   busy: boolean;
   onFeed: (minutes: number) => void;
   onCustom: () => void;
+  onEdit: () => void;
 }) {
   const penPaint = usePenPaint();
   const { id, copy, hasSpeech } = useThemePack();
   const isPlant = id === 'plants';
+  const displayName = getDisplayName(pet, id);
   const sleeping = pet.status === 'hibernating';
   const palette = animalStyles[pet.animal];
   const badge = moodStyles[mood];
@@ -70,8 +73,18 @@ export function PetCareHeader({
   return (
     <View className="gap-6 pt-2 pb-2">
       <View
-        className={`items-center rounded-[30px] px-4 pt-1 pb-5 ${sleeping ? 'bg-pen-sleep' : palette.tile}`}
+        className={`items-center rounded-[30px] px-4 pt-1 pb-5 ${id === 'minimal' ? 'bg-pen-paper' : sleeping ? 'bg-pen-sleep' : palette.tile}`}
       >
+        <Button
+          testID="edit-companion"
+          variant="ghost"
+          size="sm"
+          className="absolute top-2 right-2 z-10 min-h-11"
+          isDisabled={busy}
+          onPress={onEdit}
+        >
+          <Button.Label>Edit</Button.Label>
+        </Button>
         <PetSprite
           animal={pet.animal}
           identity={pet}
@@ -81,13 +94,13 @@ export function PetCareHeader({
           reaction={reaction}
           petting={{
             id: pet.id,
-            name: pet.name,
+            name: displayName,
             onPet: hasSpeech ? () => showPettingSpeech(pet) : undefined,
           }}
         />
         <View className="w-full flex-row items-center justify-center gap-2">
           <Typography.Heading className="shrink text-center text-[32px] leading-[38px] font-extrabold tracking-[-1px]">
-            {pet.name}
+            {displayName}
           </Typography.Heading>
           {lead && (
             <View accessible accessibilityLabel={copy.lead}>
@@ -95,7 +108,9 @@ export function PetCareHeader({
             </View>
           )}
         </View>
-        <Typography className="text-muted text-center text-sm">{pet.lifeArea}</Typography>
+        {id !== 'minimal' && (
+          <Typography className="text-muted text-center text-sm">{pet.lifeArea}</Typography>
+        )}
         <View
           className="mt-2.5 flex-row items-center gap-1.5"
           accessible
