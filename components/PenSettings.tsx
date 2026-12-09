@@ -1,8 +1,8 @@
 import * as Haptics from 'expo-haptics';
-import { Button, Dialog, Menu, Spinner, Typography } from 'heroui-native';
+import { Button, Dialog, ListGroup, Separator, Spinner, Typography } from 'heroui-native';
 import { router } from 'expo-router';
-import { CalendarDays, Clock3, FlaskConical, Settings } from 'lucide-react-native';
-import { useState } from 'react';
+import { CalendarDays, ChevronRight, Clock3, FlaskConical, Palette } from 'lucide-react-native';
+import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 
 import { AppearanceSettings } from '@/components/AppearanceSettings';
@@ -12,20 +12,53 @@ import type { AllotData } from '@/lib/allotStore';
 import { usePenPaint } from '@/lib/penTheme';
 import { useThemePack } from '@/lib/themes/useThemePack';
 import { CompanionWeightIcon } from '@/components/CompanionMarks';
-import { Palette } from 'lucide-react-native';
+
+function SettingsSection({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <View className="gap-2">
+      <Typography.Heading type="h2" className="px-1 text-base font-bold">
+        {title}
+      </Typography.Heading>
+      <ListGroup className="border-pen-line bg-pen-paper rounded-[18px] border p-0 shadow-none">
+        {children}
+      </ListGroup>
+    </View>
+  );
+}
+
+function SettingsRow({
+  label,
+  icon,
+  onPress,
+}: {
+  label: string;
+  icon: ReactNode;
+  onPress: () => void;
+}) {
+  const { outline } = usePenPaint();
+  return (
+    <ListGroup.Item accessibilityRole="button" onPress={onPress} className="min-h-14 gap-3 px-4">
+      <ListGroup.ItemPrefix>{icon}</ListGroup.ItemPrefix>
+      <ListGroup.ItemContent>
+        <ListGroup.ItemTitle>{label}</ListGroup.ItemTitle>
+      </ListGroup.ItemContent>
+      <ListGroup.ItemSuffix>
+        <ChevronRight size={17} strokeWidth={1.8} color={outline} />
+      </ListGroup.ItemSuffix>
+    </ListGroup.Item>
+  );
+}
 
 export function PenSettings({
   data,
   onSave,
   isDemo,
   onToggleDemo,
-  onSaveHours,
 }: {
   data: AllotData;
   onSave: (data: AllotData) => Promise<void>;
   isDemo: boolean;
   onToggleDemo: () => void;
-  onSaveHours: (hours: number) => Promise<void>;
 }) {
   const penPaint = usePenPaint();
   const { copy } = useThemePack();
@@ -47,7 +80,7 @@ export function PenSettings({
     setSaving(true);
     setFailed(false);
     try {
-      await onSaveHours(hours);
+      await onSave({ ...data, settings: { ...data.settings, weeklyHours: hours } });
       setHoursOpen(false);
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     } catch {
@@ -60,51 +93,40 @@ export function PenSettings({
 
   return (
     <>
-      <Menu>
-        <Menu.Trigger asChild>
-          <Button
-            variant="outline"
-            isIconOnly
-            className="border-pen-line bg-pen-paper size-11"
-            accessibilityLabel="Settings"
-          >
-            <Settings size={19} strokeWidth={1.8} color={penPaint.outline} />
-          </Button>
-        </Menu.Trigger>
-        <Menu.Portal>
-          <Menu.Overlay />
-          <Menu.Content
-            presentation="popover"
-            placement="bottom"
-            align="end"
-            width={218}
-            className="border-pen-line bg-pen-paper"
-          >
-            <Menu.Item onPress={() => setAppearanceOpen(true)}>
-              <Palette size={17} strokeWidth={1.8} color={penPaint.outline} />
-              <Menu.ItemTitle>Appearance &amp; theme</Menu.ItemTitle>
-            </Menu.Item>
-            <Menu.Item onPress={openHours}>
-              <Clock3 size={17} strokeWidth={1.8} color={penPaint.outline} />
-              <Menu.ItemTitle>Change weekly hours</Menu.ItemTitle>
-            </Menu.Item>
-            <Menu.Item onPress={() => setDayOpen(true)}>
-              <CalendarDays size={17} strokeWidth={1.8} color={penPaint.outline} />
-              <Menu.ItemTitle>Change check-in day</Menu.ItemTitle>
-            </Menu.Item>
-            <Menu.Item onPress={() => router.push('/adjust-shares')}>
-              <CompanionWeightIcon size={17} strokeWidth={1.8} color={penPaint.outline} />
-              <Menu.ItemTitle>Adjust shares</Menu.ItemTitle>
-            </Menu.Item>
-            <Menu.Item onPress={onToggleDemo}>
-              <FlaskConical size={17} strokeWidth={1.8} color={penPaint.outline} />
-              <Menu.ItemTitle>
-                {isDemo ? 'Exit demo' : `Load demo ${copy.companions}`}
-              </Menu.ItemTitle>
-            </Menu.Item>
-          </Menu.Content>
-        </Menu.Portal>
-      </Menu>
+      <SettingsSection title="Appearance & theme">
+        <SettingsRow
+          label="Display & companions"
+          icon={<Palette size={17} strokeWidth={1.8} color={penPaint.outline} />}
+          onPress={() => setAppearanceOpen(true)}
+        />
+      </SettingsSection>
+      <SettingsSection title="Your week">
+        <SettingsRow
+          label="Weekly hours"
+          icon={<Clock3 size={17} strokeWidth={1.8} color={penPaint.outline} />}
+          onPress={openHours}
+        />
+        <Separator className="bg-pen-line mx-4" />
+        <SettingsRow
+          label="Check-in day"
+          icon={<CalendarDays size={17} strokeWidth={1.8} color={penPaint.outline} />}
+          onPress={() => setDayOpen(true)}
+        />
+      </SettingsSection>
+      <SettingsSection title="Shares">
+        <SettingsRow
+          label="Adjust shares"
+          icon={<CompanionWeightIcon size={17} strokeWidth={1.8} color={penPaint.outline} />}
+          onPress={() => router.push('/adjust-shares')}
+        />
+      </SettingsSection>
+      <SettingsSection title="Demo">
+        <SettingsRow
+          label={isDemo ? 'Exit demo' : `Load demo ${copy.companions}`}
+          icon={<FlaskConical size={17} strokeWidth={1.8} color={penPaint.outline} />}
+          onPress={onToggleDemo}
+        />
+      </SettingsSection>
       {appearanceOpen && (
         <AppearanceSettings
           settings={data.settings}

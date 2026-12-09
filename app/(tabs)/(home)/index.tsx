@@ -1,7 +1,7 @@
 import * as Haptics from 'expo-haptics';
 import { Stack, router, useFocusEffect } from 'expo-router';
 import { Button, PressableFeedback, Skeleton, Typography, useToast } from 'heroui-native';
-import { CalendarDays, CloudAlert, Moon, Plus } from 'lucide-react-native';
+import { CalendarDays, CloudAlert, Moon, Plus, Settings } from 'lucide-react-native';
 import { useCallback, useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { ScrollView, View } from 'react-native';
 import Animated, {
@@ -16,9 +16,8 @@ import Animated, {
 
 import { AllotSetup } from '@/components/AllotSetup';
 import { ActivePetCard, SleepingPet, WeeklyCare } from '@/components/PenCards';
-import { PenSettings } from '@/components/PenSettings';
 import { Screen } from '@/components/ui/Screen';
-import { createDemoData, MAX_ACTIVE_PETS } from '@/lib/allotStore';
+import { MAX_ACTIVE_PETS } from '@/lib/allotStore';
 import { getCareThisWeek, getMood, getShares, getTotalCareThisWeek } from '@/lib/care';
 import { getOpenTasks } from '@/lib/tasks';
 import { usePenPaint } from '@/lib/penTheme';
@@ -81,8 +80,7 @@ function PetArrival({
 export default function PenScreen() {
   const penPaint = usePenPaint();
   const { id: companionTheme, copy, hasSpeech } = useThemePack();
-  const { state, retry, save, data, demo, setDemo, saveDisplayedPen, newPetId, setNewPetId } =
-    usePenSession();
+  const { state, retry, save, data, demo, newPetId, setNewPetId } = usePenSession();
   const [helloId, setHelloId] = useState<string | null>(null);
   const { toast } = useToast();
   const { bubble, showPettingSpeech } = usePettingSpeech();
@@ -105,25 +103,6 @@ export default function PenScreen() {
     }, [newPetId, setNewPetId]),
   );
 
-  function toggleDemo() {
-    if (demo) {
-      setDemo(null);
-    } else {
-      const sample = createDemoData(new Date());
-      if (data) {
-        sample.settings.appearance = data.settings.appearance;
-        sample.settings.companionTheme = data.settings.companionTheme;
-      }
-      setDemo(sample);
-      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    }
-  }
-
-  async function saveHours(weeklyHours: number) {
-    if (!data) return;
-    const updated = { ...data, settings: { ...data.settings, weeklyHours } };
-    await saveDisplayedPen(updated);
-  }
   const active =
     data?.pets
       .filter((pet) => pet.status === 'active')
@@ -182,7 +161,7 @@ export default function PenScreen() {
         showsVerticalScrollIndicator={false}
       >
         <View className="mx-auto w-full max-w-[552px] px-5 pt-3 pb-5">
-          <View className="mb-3 flex-row flex-wrap items-center justify-between gap-2">
+          <View className="z-10 mb-3 flex-row flex-wrap items-center justify-between gap-2">
             <View className="flex-row items-center gap-2">
               <View
                 className="bg-pen-rose-wash size-9 items-center justify-center rounded-[13px]"
@@ -195,20 +174,26 @@ export default function PenScreen() {
               </Typography>
             </View>
             {state.status === 'ready' && data && (
-              <View className="flex-row items-center gap-1.5">
-                <View className="border-pen-line bg-pen-paper flex-row items-center gap-1.5 rounded-full border px-2.5 py-1.5">
+              <View className="ml-auto min-w-0 flex-row items-center gap-1.5">
+                <View className="border-pen-line bg-pen-paper min-w-0 shrink flex-row items-center gap-1.5 rounded-full border px-2.5 py-1.5">
                   <CalendarDays size={13} strokeWidth={1.8} color={penPaint.outline} />
-                  <Typography className="text-muted text-[12px] font-semibold" numberOfLines={1}>
+                  <Typography
+                    className="text-muted shrink text-[12px] font-semibold"
+                    numberOfLines={1}
+                  >
                     {formatWeekRange(data.settings.weekStartDate, data.settings.weekEndDate)}
                   </Typography>
                 </View>
-                <PenSettings
-                  data={data}
-                  onSave={saveDisplayedPen}
-                  isDemo={demo !== null}
-                  onToggleDemo={toggleDemo}
-                  onSaveHours={saveHours}
-                />
+                <Button
+                  testID="open-settings"
+                  variant="outline"
+                  isIconOnly
+                  className="border-pen-line bg-pen-paper size-11 shrink-0"
+                  accessibilityLabel="Settings"
+                  onPress={() => router.push('/settings')}
+                >
+                  <Settings size={19} strokeWidth={1.8} color={penPaint.outline} />
+                </Button>
               </View>
             )}
           </View>

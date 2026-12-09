@@ -1,15 +1,16 @@
 import * as Haptics from 'expo-haptics';
-import { Redirect, Stack, router, useNavigation } from 'expo-router';
+import { Redirect, Stack, useNavigation } from 'expo-router';
 import { Button, Skeleton, Typography, useThemeColor } from 'heroui-native';
 import { useEffect } from 'react';
 import { View } from 'react-native';
 
 import { ShareEditor } from '@/components/ShareEditor';
 import { Screen } from '@/components/ui/Screen';
+import { goBackOrReplace } from '@/lib/navigation';
 import { usePenSession } from '@/lib/penSession';
 
-function returnToPen() {
-  router.dismissTo('/');
+function leaveShares() {
+  goBackOrReplace('/');
 }
 
 export default function AdjustSharesScreen() {
@@ -36,7 +37,7 @@ export default function AdjustSharesScreen() {
           contentStyle: { backgroundColor: background },
           headerRight: ({ canGoBack }) =>
             canGoBack ? null : (
-              <Button size="sm" variant="ghost" onPress={returnToPen}>
+              <Button size="sm" variant="ghost" onPress={leaveShares}>
                 <Button.Label>Home</Button.Label>
               </Button>
             ),
@@ -64,9 +65,9 @@ export default function AdjustSharesScreen() {
         <ShareEditor
           data={data}
           onSave={(pets) => saveDisplayedPen({ ...data, pets })}
-          onCancel={returnToPen}
+          onCancel={leaveShares}
           onSaved={() => {
-            if (navigation.isFocused()) returnToPen();
+            if (navigation.isFocused()) leaveShares();
           }}
         />
       )}
